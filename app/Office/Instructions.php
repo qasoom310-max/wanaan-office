@@ -108,6 +108,12 @@ class Instructions
             ($this->spending->isManager($agent) ? 'You are a manager.' : 'You are an employee.').' Answer now, as '.$this->team->label($agent).', to the latest message.',
         ];
 
+        // A standing playbook the owner approved for this agent, read on every turn.
+        $playbook = resource_path('office/playbooks/'.$agent.'.md');
+        if (is_file($playbook)) {
+            $lines[] = "Your playbook (owner-approved; follow it, it overrides your general habits):\n".trim((string) file_get_contents($playbook));
+        }
+
         $sources = $this->team->connectedSources($agent);
         if (in_array('erp', $sources, true)) {
             $lines[] = 'You can read the Wanaan ERP through your erp_ tools (read-only; your sections: '.implode(', ', $profile['erp'] ?? []).'). Look before you speak: base every figure on what the tools return, name the company and the period, and say when a list was cut short. Start with erp_companies.';

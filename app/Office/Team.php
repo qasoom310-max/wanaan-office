@@ -112,10 +112,12 @@ class Team
         }
         if ($agent === 'it') {
             array_push($tools, ...$office->websitePlan());
-            // The one agent that may write into the SEO system, and only into the new website's project.
-            if (in_array('seo', $sources, true)) {
-                array_push($tools, ...app(SeoTools::class)->writing());
-            }
+        }
+        // The IT Manager (the new website) and the Marketing Manager (wanaan-bh.com) may
+        // plan in the SEO system: sections, main pages and the article calendar of the
+        // projects the office key may write into — the SEO system enforces its own rules.
+        if (in_array($agent, ['it', 'mkt'], true) && in_array('seo', $sources, true)) {
+            array_push($tools, ...app(SeoTools::class)->writing());
         }
 
         // Every agent may open files from its own conversation and ask the owner;

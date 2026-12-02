@@ -16,7 +16,7 @@ on:
         type: boolean
         default: true
       seo_write_project:
-        description: 'Name of the ONE SEO project the IT Manager may write into (blank = read only)'
+        description: 'SEO project name(s) the office may plan in, comma separated (blank = read only), e.g. "Wanaan Car Rental W.L.L, Wanaan"'
         required: false
         default: ''
       create_project:
@@ -98,23 +98,33 @@ jobs:
             IDS=$(cd "$SEO" && $PHP artisan tinker --execute='echo implode(" ", App\Models\Project::query()->pluck("id")->all());' 2>/dev/null | tr -cd '0-9 ')
             ARGS=""; for id in $IDS; do ARGS="$ARGS --project=$id"; done
             [ -n "$ARGS" ] || { echo "No SEO projects found."; exit 1; }
-            WRITE=""
+            WRITES=""
             if [ -n "$WRITE_NAME" ]; then
-              WRITE=$(cd "$SEO" && WRITE_NAME="$WRITE_NAME" $PHP artisan tinker --execute='echo App\Models\Project::query()->whereRaw("lower(name) = ?", [mb_strtolower(trim(getenv("WRITE_NAME")))])->value("id");' 2>/dev/null | tr -cd '0-9')
-              if [ -z "$WRITE" ] && [ "$CREATE" = "true" ]; then
-                WRITE=$(cd "$SEO" && WRITE_NAME="$WRITE_NAME" $PHP artisan tinker --execute='echo App\Models\Project::create(["name" => trim(getenv("WRITE_NAME"))])->id;' 2>/dev/null | tr -cd '0-9')
-                [ -n "$WRITE" ] && echo "Created the SEO project \"$WRITE_NAME\" (no website address yet)."
-                ARGS="$ARGS --project=$WRITE"
-              fi
-              [ -n "$WRITE" ] || { echo "No SEO project named \"$WRITE_NAME\". Create it in the SEO system first."; exit 1; }
-              echo "The IT Manager may write into project $WRITE only."
+              # Several names, comma separated: each must exist (or be created when asked).
+              OLDIFS="$IFS"; IFS=','
+              for NAME in $WRITE_NAME; do
+                IFS="$OLDIFS"
+                NAME=$(printf '%s' "$NAME" | sed 's/^ *//; s/ *$//')
+                [ -n "$NAME" ] || continue
+                ID=$(cd "$SEO" && WRITE_NAME="$NAME" $PHP artisan tinker --execute='echo App\Models\Project::query()->whereRaw("lower(name) = ?", [mb_strtolower(trim(getenv("WRITE_NAME")))])->value("id");' 2>/dev/null | tr -cd '0-9')
+                if [ -z "$ID" ] && [ "$CREATE" = "true" ]; then
+                  ID=$(cd "$SEO" && WRITE_NAME="$NAME" $PHP artisan tinker --execute='echo App\Models\Project::create(["name" => trim(getenv("WRITE_NAME"))])->id;' 2>/dev/null | tr -cd '0-9')
+                  [ -n "$ID" ] && echo "Created the SEO project \"$NAME\" (no website address yet)."
+                  ARGS="$ARGS --project=$ID"
+                fi
+                [ -n "$ID" ] || { echo "No SEO project named \"$NAME\". Create it in the SEO system first."; exit 1; }
+                WRITES="$WRITES --write=$ID"
+                IFS=','
+              done
+              IFS="$OLDIFS"
+              echo "The office may plan in project(s):$WRITES"
             fi
             (cd "$SEO" && $PHP artisan tinker --execute='App\Models\OfficeKey::query()->where("name", "AI office (office.wanaan-bh.com)")->whereNull("revoked_at")->update(["revoked_at" => now()]);' >/dev/null 2>&1)
-            OUT=$(cd "$SEO" && $PHP artisan office:key create "AI office (office.wanaan-bh.com)" $ARGS ${WRITE:+--write=$WRITE} 2>&1)
+            OUT=$(cd "$SEO" && $PHP artisan office:key create "AI office (office.wanaan-bh.com)" $ARGS $WRITES 2>&1)
             KEY=$(printf '%s\n' "$OUT" | grep -oE 'seo_office_[0-9a-f]{64}' | head -1)
             [ -n "$KEY" ] || { echo "The SEO system did not create a key."; exit 1; }
             printf '%s\n' "$OUT" | grep "may read"
-            (cd "$OFFICE" && OFFICE_SEO_KEY="$KEY" $PHP artisan office:connect-seo https://seo.wanaan-bh.com ${WRITE:+--write=$WRITE}) || exit 1
+            (cd "$OFFICE" && OFFICE_SEO_KEY="$KEY" $PHP artisan office:connect-seo https://seo.wanaan-bh.com $WRITES) || exit 1
             unset KEY OUT
           fi
 

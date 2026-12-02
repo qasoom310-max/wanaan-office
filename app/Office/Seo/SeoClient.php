@@ -16,29 +16,51 @@ class SeoClient
 
     public const KEY = 'seo_key';
 
-    /** The one project the office may write into (the new website), if any. */
+    /** The projects the office may write into, comma separated (e.g. "1,2"). */
     public const WRITE_PROJECT = 'seo_write_project';
 
+    /** @return list<int> */
+    public function writeProjects(): array
+    {
+        $ids = [];
+        foreach (explode(',', (string) Setting::read(self::WRITE_PROJECT)) as $id) {
+            if (ctype_digit(trim($id))) {
+                $ids[] = (int) trim($id);
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /** The only writable project when there is exactly one, else null. */
     public function writeProject(): ?int
     {
-        $id = Setting::read(self::WRITE_PROJECT);
+        $ids = $this->writeProjects();
 
-        return is_numeric($id) ? (int) $id : null;
+        return count($ids) === 1 ? $ids[0] : null;
     }
 
     /**
-     * Add or change something in the one writable project (POST or PATCH only).
+     * Add or change something in a writable project (POST or PATCH only). With several
+     * writable projects the caller must say which; the SEO system checks it again.
      *
      * @param  array<string, mixed>  $body
      * @return array<string, mixed>
      *
      * @throws ErpProblem
      */
-    public function write(string $method, string $path, array $body): array
+    public function write(string $method, string $path, array $body, ?int $project = null): array
     {
-        $project = $this->writeProject();
-        if ($project === null) {
+        $allowed = $this->writeProjects();
+        if ($allowed === []) {
             throw new ErpProblem('the office has no project it may write into');
+        }
+        $project ??= count($allowed) === 1 ? $allowed[0] : null;
+        if ($project === null) {
+            throw new ErpProblem('say which project (project_id): the office may write into projects '.implode(', ', $allowed));
+        }
+        if (! in_array($project, $allowed, true)) {
+            throw new ErpProblem('the office may not write in project '.$project.'; only in '.implode(', ', $allowed));
         }
 
         try {

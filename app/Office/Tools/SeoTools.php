@@ -82,23 +82,26 @@ class SeoTools
      */
     public function writing(): array
     {
-        $project = $this->seo->writeProject();
-        if ($project === null) {
+        $projects = $this->seo->writeProjects();
+        if ($projects === []) {
             return [];
         }
-        $note = " Only in project {$project} (the new website); never in any other.";
+        $note = ' You may write only in project(s) '.implode(', ', $projects).' (see seo_projects for which website each is); give project_id.';
+        $pid = ['type' => 'integer', 'description' => 'The SEO project to write in: one of '.implode(', ', $projects).'.'];
+        $p = static fn (array $in): ?int => isset($in['project_id']) && is_numeric($in['project_id']) ? (int) $in['project_id'] : null;
 
         return [
-            new AgentTool('seo_add_section', 'Add a section (no parent) or a main page inside a section (give parent_id) to the new website\'s structure in the SEO system.'.$note,
-                ['type' => 'object', 'properties' => ['name' => ['type' => 'string'], 'parent_id' => ['type' => 'integer', 'description' => 'The section this main page belongs to; leave out for a section.']], 'required' => ['name']],
+            new AgentTool('seo_add_section', 'Add a section (no parent) or a main page inside a section (give parent_id) to a website\'s structure in the SEO system.'.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid, 'name' => ['type' => 'string'], 'parent_id' => ['type' => 'integer', 'description' => 'The section this main page belongs to; leave out for a section.']], 'required' => ['name']],
                 fn (array $in): string => 'Adding to the website structure: '.mb_substr((string) $in['name'], 0, 60),
-                fn (array $in): string => $this->json($this->seo->write('POST', 'sections', array_filter(['name' => $in['name'], 'parent_id' => $in['parent_id'] ?? null], fn ($v): bool => $v !== null)))),
-            new AgentTool('seo_rename_section', 'Rename a section or main page of the new website.'.$note,
-                ['type' => 'object', 'properties' => ['id' => ['type' => 'integer'], 'name' => ['type' => 'string']], 'required' => ['id', 'name']],
+                fn (array $in): string => $this->json($this->seo->write('POST', 'sections', array_filter(['name' => $in['name'], 'parent_id' => $in['parent_id'] ?? null], fn ($v): bool => $v !== null), $p($in)))),
+            new AgentTool('seo_rename_section', 'Rename a section or main page of a website.'.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid, 'id' => ['type' => 'integer'], 'name' => ['type' => 'string']], 'required' => ['id', 'name']],
                 fn (): string => 'Renaming a section',
-                fn (array $in): string => $this->json($this->seo->write('PATCH', 'sections/'.(int) $in['id'], ['name' => $in['name']]))),
-            new AgentTool('seo_plan_article', 'Plan a piece on the new website\'s calendar, by the SEO system\'s rules: kind post (blog post, must give topic_id of its main page), page (service or main page), section or meta; language en or ar; country one of bhr, sau, are, kwt, qat, omn, egy, jor, ind, gbr, usa; a date from today on. Plan months ahead.'.$note,
+                fn (array $in): string => $this->json($this->seo->write('PATCH', 'sections/'.(int) $in['id'], ['name' => $in['name']], $p($in)))),
+            new AgentTool('seo_plan_article', 'Plan a piece on a website\'s calendar, by the SEO system\'s rules: kind post (blog post, must give topic_id of its main page), page (service or main page), section or meta; language en or ar; country one of bhr, sau, are, kwt, qat, omn, egy, jor, ind, gbr, usa; a date from today on. Plan months ahead.'.$note,
                 ['type' => 'object', 'properties' => [
+                    'project_id' => $pid,
                     'kind' => ['type' => 'string', 'enum' => ['post', 'page', 'section', 'meta']],
                     'subject' => ['type' => 'string'], 'keyword' => ['type' => 'string'],
                     'language' => ['type' => 'string', 'enum' => ['en', 'ar']],
@@ -109,11 +112,11 @@ class SeoTools
                     'scheduled_on' => ['type' => 'string', 'description' => 'YYYY-MM-DD.'],
                 ], 'required' => ['kind', 'subject', 'language', 'scheduled_on']],
                 fn (array $in): string => 'Planning on the calendar: '.mb_substr((string) $in['subject'], 0, 60),
-                fn (array $in): string => $this->json($this->seo->write('POST', 'content', array_filter($in, fn ($v): bool => $v !== null && $v !== '')))),
-            new AgentTool('seo_move_article', 'Move a planned piece of the new website to another date (only while it is still planned).'.$note,
-                ['type' => 'object', 'properties' => ['id' => ['type' => 'integer'], 'scheduled_on' => ['type' => 'string', 'description' => 'YYYY-MM-DD.']], 'required' => ['id', 'scheduled_on']],
+                fn (array $in): string => $this->json($this->seo->write('POST', 'content', array_filter(array_diff_key($in, ['project_id' => 1]), fn ($v): bool => $v !== null && $v !== ''), $p($in)))),
+            new AgentTool('seo_move_article', 'Move a planned piece of a website to another date (only while it is still planned).'.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid, 'id' => ['type' => 'integer'], 'scheduled_on' => ['type' => 'string', 'description' => 'YYYY-MM-DD.']], 'required' => ['id', 'scheduled_on']],
                 fn (): string => 'Moving a planned piece',
-                fn (array $in): string => $this->json($this->seo->write('PATCH', 'content/'.(int) $in['id'], ['scheduled_on' => $in['scheduled_on']]))),
+                fn (array $in): string => $this->json($this->seo->write('PATCH', 'content/'.(int) $in['id'], ['scheduled_on' => $in['scheduled_on']], $p($in)))),
         ];
     }
 

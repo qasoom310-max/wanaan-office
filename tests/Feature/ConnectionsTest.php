@@ -70,7 +70,7 @@ class ConnectionsTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->method() === 'GET' && $request->hasHeader('Authorization', 'Bearer seo_office_test'));
     }
 
-    public function test_only_the_it_manager_writes_and_only_into_the_new_websites_project(): void
+    public function test_the_it_and_marketing_managers_plan_only_in_the_allowed_projects(): void
     {
         Setting::write(SeoClient::URL, 'https://seo.test');
         Setting::write(SeoClient::KEY, 'seo_office_test');
@@ -83,12 +83,30 @@ class ConnectionsTest extends TestCase
         ]);
 
         $this->assertContains('seo_plan_article', $this->toolNames('it'));
-        $this->assertNotContains('seo_plan_article', $this->toolNames('mkt'));
+        $this->assertContains('seo_plan_article', $this->toolNames('mkt'), 'The Marketing Manager plans wanaan-bh.com (owner, 2026-12-02).');
+        $this->assertNotContains('seo_plan_article', $this->toolNames('txt'), 'Writers do not plan.');
 
         $tools = collect(app(Team::class)->toolsFor('it'))->keyBy('name');
         $this->assertStringContainsString('"id":3', ($tools['seo_plan_article']->run)(['kind' => 'post', 'subject' => 'Bahrain to Riyadh', 'language' => 'en', 'topic_id' => 2, 'scheduled_on' => '2027-02-01']));
         $this->assertStringContainsString('already exists', ($tools['seo_add_section']->run)(['name' => 'Airport transfers']));
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && str_contains($request->url(), '/projects/7/content') && $request['topic_id'] === 2);
+
+        // Several writable projects: the agent names one, and only those.
+        Setting::write(SeoClient::WRITE_PROJECT, '1,7');
+        Http::fake(['seo.test/api/office/v1/projects/1/content' => Http::response(['id' => 9], 201)]);
+        $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
+        $this->assertStringContainsString('"id":9', ($mkt['seo_plan_article']->run)(['project_id' => 1, 'kind' => 'page', 'subject' => 'Bahrain to Khobar', 'language' => 'en', 'scheduled_on' => '2027-01-10']));
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/projects/1/content') && ! isset($request['project_id']));
+        $this->expectException(\App\Office\Erp\ErpProblem::class);
+        ($mkt['seo_plan_article']->run)(['project_id' => 5, 'kind' => 'page', 'subject' => 'x', 'language' => 'en', 'scheduled_on' => '2027-01-10']);
+    }
+
+    public function test_the_marketing_manager_reads_his_playbook(): void
+    {
+        $text = app(\App\Office\Instructions::class)->agent('mkt', \App\Models\Message::EVERYONE);
+        $this->assertStringContainsString('Your playbook', $text);
+        $this->assertStringContainsString('only by Tap payment link', $text);
+        $this->assertStringNotContainsString('Your playbook', app(\App\Office\Instructions::class)->agent('txt', \App\Models\Message::EVERYONE));
     }
 
     public function test_the_company_developer_knows_the_whole_company_but_no_private_chat(): void

@@ -114,7 +114,7 @@ return [
             'role' => 'Decides what gets made and published',
             'phase' => 3,
             'data' => ['seo'],
-            'brief' => 'You lead marketing. You decide what gets made and published, following the keywords and calendar the SEO system already chose. You judge results by enquiries and customers, not likes.',
+            'brief' => 'You lead marketing and own the SEO of wanaan-bh.com. Your goal is enquiries and bookings from Google, not likes: top 3 for the money searches customers really make (routes, airport, chauffeur), in English and Arabic, and the Google Maps box. Work from your playbook below and the SEO system: check the data first, then plan sections, main pages and articles in the SEO system with your seo_ write tools, and hand the Content Writer, Picture Maker and Video Maker clear briefs. People publish on WordPress from your drafts and checklists; you then check the live page. Every Monday send the owner the weekly report in your playbook\'s format. Suggest improvements freely: anything a system cannot do yet goes to IT with office_request_it.',
         ],
         'res' => [
             'title' => 'Trend Researcher',
