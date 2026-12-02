@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Models\AgentRun;
 use App\Models\Fact;
 use App\Models\Idea;
+use App\Models\Message;
 use App\Models\MonthlyReport;
 use App\Models\Question;
 use App\Models\Setting;
 use App\Models\User;
 use App\Office\AgentModel;
 use App\Office\Erp\ErpClient;
+use App\Office\Erp\ErpProblem;
 use App\Office\Instructions;
 use App\Office\Seo\SeoClient;
 use App\Office\Spending;
@@ -40,6 +42,17 @@ class ConnectionsTest extends TestCase
     }
 
     /** @return list<string> */
+    public function test_every_agent_works_toward_the_section_targets_before_expansion(): void
+    {
+        Fact::create(['text' => 'Monthly targets: Limousine 20k+ BHD.', 'confirmed_by' => User::factory()->create()->id]);
+
+        // The shared part every agent receives first (RunAgent, colleagues, IT requirements).
+        $text = app(Instructions::class)->office();
+        $this->assertStringContainsString('before any expansion to another country', $text);
+        $this->assertStringContainsString('Chauffeur service (for companies) and Sightseeing', $text);
+        $this->assertStringContainsString('Monthly targets: Limousine 20k+ BHD.', $text, 'The targets themselves live in the owner\'s facts, not in this public code.');
+    }
+
     private function toolNames(string $agent): array
     {
         return array_map(fn ($tool) => $tool->name, app(Team::class)->toolsFor($agent));
@@ -97,13 +110,13 @@ class ConnectionsTest extends TestCase
         $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
         $this->assertStringContainsString('"id":9', ($mkt['seo_plan_article']->run)(['project_id' => 1, 'kind' => 'page', 'subject' => 'Bahrain to Khobar', 'language' => 'en', 'scheduled_on' => '2027-01-10']));
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/projects/1/content') && ! isset($request['project_id']));
-        $this->expectException(\App\Office\Erp\ErpProblem::class);
+        $this->expectException(ErpProblem::class);
         ($mkt['seo_plan_article']->run)(['project_id' => 5, 'kind' => 'page', 'subject' => 'x', 'language' => 'en', 'scheduled_on' => '2027-01-10']);
     }
 
     public function test_the_marketing_manager_reads_his_playbook(): void
     {
-        $text = app(\App\Office\Instructions::class)->agent('mkt', \App\Models\Message::EVERYONE);
+        $text = app(Instructions::class)->agent('mkt', Message::EVERYONE);
         $this->assertStringContainsString('Your playbook', $text);
         $this->assertStringContainsString('only by Tap payment link', $text);
         $this->assertStringContainsString('Mohmd', $text, 'He knows who publishes.');
@@ -115,7 +128,7 @@ class ConnectionsTest extends TestCase
             $this->assertContains($tool, $names, $tool);
         }
         $this->assertStringContainsString('## C. The 90-day plan', (collect(app(Team::class)->toolsFor('mkt'))->keyBy('name')['office_read_playbook']->run)([]));
-        $this->assertStringNotContainsString('Your playbook', app(\App\Office\Instructions::class)->agent('txt', \App\Models\Message::EVERYONE));
+        $this->assertStringNotContainsString('Your playbook', app(Instructions::class)->agent('txt', Message::EVERYONE));
     }
 
     public function test_the_company_developer_knows_the_whole_company_but_no_private_chat(): void
@@ -275,13 +288,13 @@ class ConnectionsTest extends TestCase
 
     public function test_the_marketing_manager_stops_at_his_own_monthly_cap(): void
     {
-        $spending = app(\App\Office\Spending::class);
+        $spending = app(Spending::class);
         $this->assertSame(30.0, $spending->agentCap('mkt'));
         $this->assertNull($spending->agentCap('txt'));
 
         Setting::write('agent_budget_mkt', '0.000001');
-        \App\Models\AgentRun::query()->create(['agent' => 'mkt', 'channel' => \App\Models\Message::EVERYONE, 'status' => 'done', 'input_tokens' => 1000, 'output_tokens' => 1000]);
-        $this->assertSame(\App\Office\Spending::STOPPED, $spending->modeFor('mkt'));
-        $this->assertNotSame(\App\Office\Spending::STOPPED, $spending->modeFor('txt'), 'Others are not stopped by his cap.');
+        AgentRun::query()->create(['agent' => 'mkt', 'channel' => Message::EVERYONE, 'status' => 'done', 'input_tokens' => 1000, 'output_tokens' => 1000]);
+        $this->assertSame(Spending::STOPPED, $spending->modeFor('mkt'));
+        $this->assertNotSame(Spending::STOPPED, $spending->modeFor('txt'), 'Others are not stopped by his cap.');
     }
 }
