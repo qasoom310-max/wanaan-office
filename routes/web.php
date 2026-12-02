@@ -48,6 +48,11 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         Route::post('it/{idea}', [IdeaController::class, 'decide'])->name('ideas.decide');
         Route::post('it/{idea}/reconsider', [IdeaController::class, 'reconsider'])->name('ideas.reconsider');
         Route::post('website-plan/{page}', [PlanController::class, 'decide'])->name('plan.decide');
+        Route::get('users', [\App\Http\Controllers\UserController::class, 'index'])->name('users');
+        Route::post('users', [\App\Http\Controllers\UserController::class, 'store'])->name('users.store');
+        Route::post('users/{user}/password', [\App\Http\Controllers\UserController::class, 'resetPassword'])->name('users.reset');
+        Route::post('users/{user}/role', [\App\Http\Controllers\UserController::class, 'role'])->name('users.role');
+        Route::post('users/{user}/toggle', [\App\Http\Controllers\UserController::class, 'toggle'])->name('users.toggle');
         Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::put('settings/budget', [SettingsController::class, 'budget'])->name('settings.budget');

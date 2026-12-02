@@ -27,6 +27,7 @@
                 <a href="{{ route('plan') }}" @if(request()->routeIs('plan')) aria-current="page" @endif>Website plan @if($planWaiting)<span class="n">{{ $planWaiting }}</span>@endif</a>
                 <a href="{{ route('reports') }}" @if(request()->routeIs('reports*')) aria-current="page" @endif>Monthly reports</a>
                 @can('owner')
+                    <a href="{{ route('users') }}" @if(request()->routeIs('users')) aria-current="page" @endif>Users</a>
                     <a href="{{ route('settings') }}" @if(request()->routeIs('settings')) aria-current="page" @endif>Settings</a>
                 @endcan
                 <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form>

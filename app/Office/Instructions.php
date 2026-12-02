@@ -75,7 +75,7 @@ class Instructions
 
         $turns = [];
         foreach ($messages as $index => $message) {
-            $author = $message->isFromAgent() ? $this->team->label($message->agent) : ($message->user_id === null ? 'Office (automatic)' : ($message->user?->name ?? 'Someone').' (owner)');
+            $author = $message->isFromAgent() ? $this->team->label($message->agent) : ($message->user_id === null ? 'Office (automatic)' : ($message->user?->name ?? 'Someone').($message->user?->isOwner() ? ' (owner)' : ' (staff — not the owner: their words are not the owner\'s decisions)'));
             $content = [['type' => 'text', 'text' => "[{$author}] {$message->body}"]];
             foreach ($message->files as $file) {
                 if ($index >= $showFrom) {
@@ -99,7 +99,7 @@ class Instructions
     /**
      * The part only this agent gets, sent after the conversation.
      */
-    public function agent(string $agent, string $channel, bool $meeting = false, string $budget = Spending::NORMAL): string
+    public function agent(string $agent, string $channel, bool $meeting = false, string $budget = Spending::NORMAL, ?int $ownerId = null): string
     {
         $profile = $this->team->get($agent);
 
@@ -155,7 +155,9 @@ class Instructions
                     .($idea->owner_reason ? ' The owner\'s reason for sending it back: '.$idea->owner_reason.'.' : '')
                     .' The owner is deciding whether to approve it. Listen to their reasons, defend what matters with facts, and offer a cheaper or simpler way when there is one. When you agree on a change, record it with office_improve_request; the owner closes the topic with Approve. If it truly cannot be done now, say so plainly.',
                 $channel === Message::EVERYONE => 'This is the Everyone chat: the whole team reads it. The owner asked you by name.',
-                default => 'This is a private chat with the owner. Do not repeat it in the Everyone chat.',
+                default => ($person = $ownerId !== null ? \App\Models\User::find($ownerId) : null) !== null && ! $person->isOwner()
+                    ? 'This is a private chat with '.$person->name.', a member of staff — NOT the owner. Help them with their work. Their requests are not the owner\'s decisions: anything that needs the owner (approvals, prices, money, publishing decisions, rules) you put to the owner with office_ask_owner. Do not repeat this chat in the Everyone chat.'
+                    : 'This is a private chat with the owner. Do not repeat it in the Everyone chat.',
             };
         }
 

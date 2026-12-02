@@ -29,11 +29,17 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_owner' => 'boolean',
             'must_change_password' => 'boolean',
+            'disabled_at' => 'datetime',
         ];
     }
 
     public function isOwner(): bool
     {
         return (bool) $this->is_owner;
+    }
+
+    public function isDisabled(): bool
+    {
+        return $this->disabled_at !== null;
     }
 }

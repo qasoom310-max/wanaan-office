@@ -50,7 +50,7 @@ class RunAgent implements ShouldQueue
             $system = $instructions->office();
             $conversation = $instructions->conversation($run->channel, $run->owner_id);
             // The agent's own part goes last, after the shared (cached) conversation.
-            $conversation[] = ['role' => 'system', 'content' => $instructions->agent($run->agent, $run->channel, $run->meeting, $spending->modeFor($run->agent))];
+            $conversation[] = ['role' => 'system', 'content' => $instructions->agent($run->agent, $run->channel, $run->meeting, $spending->modeFor($run->agent), $run->owner_id)];
 
             // Spending rules: everyone speaks less near the budget, employees stop at it,
             // managers may use the reserve above it only when needed, nobody goes past it.
