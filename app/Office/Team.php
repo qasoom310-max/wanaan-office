@@ -117,7 +117,7 @@ class Team
         // plan in the SEO system: sections, main pages and the article calendar of the
         // projects the office key may write into — the SEO system enforces its own rules.
         if (in_array($agent, ['it', 'mkt'], true) && in_array('seo', $sources, true)) {
-            array_push($tools, ...app(SeoTools::class)->writing());
+            array_push($tools, ...app(SeoTools::class)->writing($this->title($agent)));
         }
         if (($playbook = $office->readPlaybook($agent)) !== null) {
             $tools[] = $playbook;

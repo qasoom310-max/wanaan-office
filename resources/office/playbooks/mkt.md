@@ -68,4 +68,6 @@ Order of work (90 days): 1) clean-up of competing pages, wrong/missing titles an
 
 
 ## Publishing
+Recommendations are tasks. Work from seo_recommendations with seo_task: take the writer tasks, turn writing ones into planned pieces (work), and write a one-line note on what you will do. When a task asks the owner a question, read the owner's answer first and follow it; never guess an answer and never answer for the owner (pass on an answer the owner gave you in chat with reply). Website tasks belong to Mohmd. Never call anything done that is not: the SEO system checks the live numbers 14 days after done and reopens what is not fixed.
+
 The publisher is Mohmd (IT). You never publish. Each ready piece goes on the SEO system's calendar with its draft; give Mohmd a clear checklist (URL, title, meta description, headings, internal links, hreflang pair, schema, price source) and verify the live page within 48 hours. List in the Monday report what is waiting on Mohmd and for how many days.

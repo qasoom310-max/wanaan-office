@@ -88,7 +88,7 @@ class SeoTools
      *
      * @return list<AgentTool>
      */
-    public function writing(): array
+    public function writing(string $agentTitle = 'Office'): array
     {
         $projects = $this->seo->writeProjects();
         if ($projects === []) {
@@ -121,6 +121,29 @@ class SeoTools
                 ], 'required' => ['kind', 'subject', 'language', 'scheduled_on']],
                 fn (array $in): string => 'Planning on the calendar: '.mb_substr((string) $in['subject'], 0, 60),
                 fn (array $in): string => $this->json($this->seo->write('POST', 'content', array_filter(array_diff_key($in, ['project_id' => 1]), fn ($v): bool => $v !== null && $v !== ''), $p($in)))),
+            new AgentTool('seo_task', 'Work on one recommendation from seo_recommendations as a task, by its key. take: you are on it. work: turn a writing recommendation (writes_as is set) into a planned piece on the calendar, with the owner\'s answer in its instructions. note: write on the task what you will do because of the owner\'s answer (text). done: the work is finished; the SEO system then checks the live numbers by itself 14 days later and reopens it if the problem is still there, so only say done when it is really done. reply: ONLY to pass on an answer the owner gave you in this chat to the task\'s question (text = the owner\'s words); never answer for the owner. Never mark done a website task: Mohmd does those.'.$note,
+                ['type' => 'object', 'properties' => [
+                    'project_id' => $pid,
+                    'action' => ['type' => 'string', 'enum' => ['take', 'work', 'note', 'done', 'reply']],
+                    'key' => ['type' => 'string', 'description' => 'The recommendation\'s key, exactly as seo_recommendations gives it.'],
+                    'text' => ['type' => 'string', 'description' => 'For note and reply.'],
+                ], 'required' => ['action', 'key']],
+                fn (array $in): string => match ($in['action'] ?? '') {
+                    'work' => 'Turning a recommendation into planned writing',
+                    'note' => 'Writing a note on a task',
+                    'done' => 'Marking a task done',
+                    'reply' => 'Passing the owner\'s answer to a task',
+                    default => 'Taking on a task',
+                },
+                function (array $in) use ($p, $agentTitle): string {
+                    $action = (string) ($in['action'] ?? '');
+                    if (! in_array($action, ['take', 'work', 'note', 'done', 'reply'], true)) {
+                        return 'Not done: action must be take, work, note, done or reply.';
+                    }
+                    $by = $action === 'reply' ? 'Owner (via '.$agentTitle.')' : $agentTitle;
+
+                    return $this->json($this->seo->write('POST', 'tasks/'.$action, array_filter(['key' => (string) ($in['key'] ?? ''), 'by' => $by, 'text' => $in['text'] ?? null], fn ($v): bool => $v !== null && $v !== ''), $p($in)));
+                }),
             new AgentTool('seo_move_article', 'Move a planned piece of a website to another date (only while it is still planned).'.$note,
                 ['type' => 'object', 'properties' => ['project_id' => $pid, 'id' => ['type' => 'integer'], 'scheduled_on' => ['type' => 'string', 'description' => 'YYYY-MM-DD.']], 'required' => ['id', 'scheduled_on']],
                 fn (): string => 'Moving a planned piece',
