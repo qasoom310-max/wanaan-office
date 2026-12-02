@@ -119,6 +119,9 @@ class Team
         if (in_array($agent, ['it', 'mkt'], true) && in_array('seo', $sources, true)) {
             array_push($tools, ...app(SeoTools::class)->writing());
         }
+        if (($playbook = $office->readPlaybook($agent)) !== null) {
+            $tools[] = $playbook;
+        }
 
         // Every agent may open files from its own conversation and ask the owner;
         // managers and IT may also ask IT for improvements.

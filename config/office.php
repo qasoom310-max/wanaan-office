@@ -110,6 +110,8 @@ return [
         'mkt' => [
             'title' => 'Marketing Manager',
             'manager' => true,
+            // His own monthly AI cap (USD); the owner can change it with the setting agent_budget_mkt.
+            'monthly_cap_usd' => 30,
             'team' => 'marketing',
             'role' => 'Decides what gets made and published',
             'phase' => 3,

@@ -114,6 +114,37 @@ class Spending
      */
     public function modeFor(string $agent): string
     {
+        // An agent with its own monthly cap: tight from 80% of it, stopped at it —
+        // whatever the team budget says (owner, 2026-12-02: the Marketing Manager
+        // must not spend too much).
+        $cap = $this->agentCap($agent);
+        if ($cap !== null) {
+            $own = $this->agentThisMonth($agent) / $cap;
+            if ($own >= 1) {
+                return self::STOPPED;
+            }
+            $team = $this->teamMode($agent);
+            if ($own >= config('office.budget_warning') && $team === self::NORMAL) {
+                return self::TIGHT;
+            }
+
+            return $team;
+        }
+
+        return $this->teamMode($agent);
+    }
+
+    /** This agent's own monthly cap in USD (Settings → agent_budget_<agent>, else config), or null. */
+    public function agentCap(string $agent): ?float
+    {
+        $saved = \App\Models\Setting::read('agent_budget_'.$agent);
+        $cap = is_numeric($saved) ? (float) $saved : config("office.agents.{$agent}.monthly_cap_usd");
+
+        return is_numeric($cap) && (float) $cap > 0 ? (float) $cap : null;
+    }
+
+    private function teamMode(string $agent): string
+    {
         $used = $this->used();
 
         if ($used === null || $used < config('office.budget_warning')) {

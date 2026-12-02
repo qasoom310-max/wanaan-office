@@ -169,6 +169,20 @@ class OfficeTools
     /**
      * Open a file attached earlier in this same conversation (never another chat's).
      */
+    /** The full owner-approved strategy behind an agent's short playbook, read on demand. */
+    public function readPlaybook(string $agent): ?AgentTool
+    {
+        $file = resource_path('office/playbooks/'.$agent.'-full.md');
+        if (! is_file($file)) {
+            return null;
+        }
+
+        return new AgentTool('office_read_playbook', 'Read your full owner-approved strategy (keyword tiers and which page owns each search, the 90-day plan, KPIs, risks). Only when you plan or need a detail: it is long.',
+            ['type' => 'object', 'properties' => new \stdClass()],
+            fn (): string => 'Reading the full strategy',
+            fn (): string => (string) file_get_contents($file));
+    }
+
     public function openFile(string $channel, ?int $ownerId): AgentTool
     {
         return new AgentTool('office_open_file', 'Open a file attached earlier in this conversation (a picture, PDF, spreadsheet or text file), by its file number.',
