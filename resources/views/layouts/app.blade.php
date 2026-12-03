@@ -41,15 +41,24 @@
                 @php $planWaiting = \App\Models\PlanPage::where('status', 'planned')->count(); @endphp
                 <a href="{{ route('plan') }}" @if(request()->routeIs('plan')) aria-current="page" @endif>Website plan @if($planWaiting)<span class="n">{{ $planWaiting }}</span>@endif</a>
                 <a href="{{ route('reports') }}" @if(request()->routeIs('reports*')) aria-current="page" @endif>Monthly reports</a>
-                @php $latestUpdate = app(\App\Office\Updates\UpdateLog::class)->latestKey(); @endphp
-                <a href="{{ route('updates') }}" @if(request()->routeIs('updates*')) aria-current="page" @endif @if($latestUpdate) data-updates-latest="{{ $latestUpdate }}" @endif>What's new <span class="dot-new" data-updates-dot hidden></span><span class="sr-only" data-updates-dot-label hidden>(something new)</span></a>
                 @can('owner')
                     <a href="{{ route('users') }}" @if(request()->routeIs('users')) aria-current="page" @endif>Users</a>
                     <a href="{{ route('settings') }}" @if(request()->routeIs('settings')) aria-current="page" @endif>Settings</a>
                 @endcan
                 <button type="button" data-install-app hidden onclick="window.installApp()">Install app</button>
-                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form>
             </nav>
+            @php $latestUpdate = app(\App\Office\Updates\UpdateLog::class)->latestKey(); @endphp
+            <div class="top-icons">
+                <a class="top-icon" href="{{ route('updates') }}" title="What's new" @if(request()->routeIs('updates*')) aria-current="page" @endif @if($latestUpdate) data-updates-latest="{{ $latestUpdate }}" @endif>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 1 1 0-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 0 1-1.44-4.282m3.102.069a18.03 18.03 0 0 1-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 0 1 8.835 2.535M10.34 6.66a23.847 23.847 0 0 0 8.835-2.535m0 0A23.74 23.74 0 0 0 18.795 3m.38 1.125a23.91 23.91 0 0 1 1.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 0 0 1.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 0 1 0 3.46"/></svg>
+                    <span class="sr-only">What's new</span><span class="dot-new" data-updates-dot hidden></span><span class="sr-only" data-updates-dot-label hidden>(something new)</span>
+                </a>
+                <form method="POST" action="{{ route('logout') }}">@csrf
+                    <button class="top-icon" type="submit" title="Sign out" aria-label="Sign out">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M15 7l5 5-5 5"/><path d="M20 12H9"/></svg>
+                    </button>
+                </form>
+            </div>
         </header>
     @endauth
 

@@ -51,6 +51,16 @@ class UpdatesPageTest extends TestCase
             ->assertSee('data-updates-page="2026-12-01-newer"', false);
     }
 
+    public function test_whats_new_and_sign_out_are_icons_apart_from_the_page_menu(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('facts'))
+            ->assertOk()
+            ->assertSeeInOrder(['</nav>', 'class="top-icons"', 'href="'.route('updates').'"', 'title="Sign out"'], false);
+
+        $this->post(route('logout'))->assertRedirect();
+        $this->assertGuest();
+    }
+
     public function test_guests_are_sent_to_sign_in(): void
     {
         $this->get(route('updates'))->assertRedirect(route('login'));

@@ -1,0 +1,29 @@
+{
+    "area": "office",
+    "title": "What's new and Sign out are now two icons at the top right",
+    "points": [
+        "\"What's new\" and \"Sign out\" left the page menu and are now two icons at the top right, beside \"Wanaan Office\".",
+        "The megaphone opens What's new. A red dot on it means there is something you have not seen yet.",
+        "The door with an arrow signs you out."
+    ],
+    "details": [
+        "Before, \"What's new\" and \"Sign out\" sat in the same row as the pages you work in (Office, Facts, IT board and so on). The menu was long, and Sign out was easy to press by mistake while looking for a page.",
+        "Now the menu holds only the pages. The two icons sit on their own at the top right, on computers and phones alike. Hold the mouse over an icon to see its name."
+    ],
+    "guide": [
+        "To read the news, press the megaphone at the top right. A red dot on it means something new is waiting.",
+        "To sign out, press the door with an arrow, next to the megaphone.",
+        "The pages are in the menu under \"Wanaan Office\", as before."
+    ],
+    "images": [
+        {
+            "before": "menu-before.png",
+            "after": "menu-after.png",
+            "caption": "The top of every page on a computer."
+        },
+        {
+            "after": "phone-after.png",
+            "caption": "The same on a phone."
+        }
+    ]
+}
