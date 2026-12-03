@@ -4,7 +4,11 @@ namespace App\Console\Commands;
 
 use App\Models\AgentRun;
 use App\Models\Message;
+use App\Models\User;
+use App\Office\AgentModel;
 use App\Office\Spending;
+use App\Office\Website\PageShot;
+use App\Office\Website\WordPressClient;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
@@ -17,8 +21,10 @@ class OfficeHealth extends Command
 {
     public function handle(Spending $spending): int
     {
-        $this->line('AI model configured: '.(app(\App\Office\AgentModel::class)->isConfigured() ? 'yes' : 'NO'));
+        $this->line('AI model configured: '.(app(AgentModel::class)->isConfigured() ? 'yes' : 'NO'));
         $this->line('Budget: '.($spending->budget() !== null ? '$'.number_format($spending->budget(), 2) : 'none').', used this month: $'.number_format($spending->thisMonth(), 2).', Marketing Manager mode: '.$spending->modeFor('mkt').', Secretary mode: '.$spending->modeFor('sec'));
+        $wp = app(WordPressClient::class);
+        $this->line('Website: '.($wp->isConnected() ? 'connected' : 'NOT connected').', pictures: '.(PageShot::ready() ? 'on' : 'off').', people who approve website changes (besides the owner): '.User::where('approves_website', true)->count());
         $this->line('Messages: '.Message::count().' (from agents: '.Message::whereNotNull('agent')->count().'), last at '.(Message::max('created_at') ?? '—'));
         $this->line('Turns by status: '.json_encode(AgentRun::query()->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')));
         $this->line('Last 15 turns:');
