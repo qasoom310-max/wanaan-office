@@ -24,6 +24,8 @@ class Tick extends Command
     public function handle(): int
     {
         // One beat at a time: a resumed agent turn may take minutes.
+        // Every start counts, even when the previous beat is still busy: the timer works.
+        Setting::write(self::LAST, now()->toIso8601String());
         // Routines may take several agent turns in a row: the lock outlasts them.
         $lock = Cache::lock('office:tick', 3600);
         if (! $lock->get()) {
@@ -43,7 +45,6 @@ class Tick extends Command
 
     private function beat(): int
     {
-        Setting::write(self::LAST, now()->toIso8601String());
         $closed = RunAgent::closeAbandoned();
         // Emails first, so a long resumed turn never holds them up.
         $this->call('office:website-emails');
