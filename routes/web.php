@@ -48,6 +48,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::post('website/changes/{change}/approve', [WebsiteController::class, 'approve'])->name('website.approve');
     Route::post('website/changes/{change}/reject', [WebsiteController::class, 'reject'])->name('website.reject');
     Route::post('website/changes/{change}/undo', [WebsiteController::class, 'undo'])->name('website.undo');
+    Route::get('website/changes/{change}/picture/{which}', [WebsiteController::class, 'shot'])->whereIn('which', ['before', 'after'])->name('website.shot');
     Route::get('reports', [ReportController::class, 'index'])->name('reports');
     Route::get('reports/{report}', [ReportController::class, 'show'])->name('reports.show');
     Route::get('reports/{report}/download', [ReportController::class, 'download'])->name('reports.download');
@@ -74,6 +75,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         Route::post('website/{job}/overrule', [WebsiteController::class, 'overrule'])->name('website.overrule');
         Route::get('settings/website-plugin', [WebsiteController::class, 'plugin'])->name('website.plugin');
         Route::put('settings/website', [SettingsController::class, 'website'])->name('settings.website');
+        Route::put('settings/pictures', [SettingsController::class, 'pictures'])->name('settings.pictures');
         Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::put('settings/budget', [SettingsController::class, 'budget'])->name('settings.budget');

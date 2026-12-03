@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One change on the website, kept with what was there before so it can be put back.
  */
-#[Fillable(['web_job_id', 'kind', 'wp_id', 'wp_title', 'wp_link', 'before', 'after', 'why_approval', 'status', 'error', 'reject_reason', 'decided_by', 'undone_by', 'applied_at'])]
+#[Fillable(['web_job_id', 'kind', 'wp_id', 'wp_title', 'wp_link', 'before', 'after', 'why_approval', 'status', 'error', 'reject_reason', 'decided_by', 'undone_by', 'applied_at', 'before_shot', 'after_shot', 'shot_note'])]
 class WebChange extends Model
 {
     public const KINDS = [
@@ -41,6 +41,12 @@ class WebChange extends Model
         'failed' => 'failed',
         'unknown' => 'the website did not answer: check the page',
     ];
+
+    /** The page can be pictured: it has a public address (a draft has none). */
+    public function canPicture(): bool
+    {
+        return $this->kind !== 'draft' && preg_match('#^https://#i', (string) $this->wp_link) === 1;
+    }
 
     /** A live change can be put back, except a draft (it never showed). */
     public function canUndo(): bool

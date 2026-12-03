@@ -5,6 +5,7 @@ namespace App\Office\Tools;
 use App\Models\WebChange;
 use App\Models\WebJob;
 use App\Office\Team;
+use App\Office\Website\PageShot;
 use App\Office\Website\WebsiteProblem;
 use App\Office\Website\WebsiteWork;
 use App\Office\Website\WordPressClient;
@@ -23,7 +24,7 @@ class WebsiteTools
     /** The most text one page read returns, so a long page does not flood the answer. */
     private const READ_LIMIT = 30000;
 
-    public function __construct(private WordPressClient $wp, private WebsiteWork $work, private Team $team) {}
+    public function __construct(private WordPressClient $wp, private WebsiteWork $work, private Team $team, private PageShot $shots) {}
 
     /** @return list<AgentTool> */
     public function reading(): array
@@ -43,6 +44,25 @@ class WebsiteTools
                     $text = $this->safely(fn (): array => $this->wp->get('item/'.(int) ($in['id'] ?? 0)));
 
                     return mb_strlen($text) > self::READ_LIMIT ? mb_substr($text, 0, self::READ_LIMIT).'… (cut: the page is long)' : $text;
+                }),
+            new AgentTool('wp_look', 'See a page of wanaan-bh.com as a visitor sees it: a picture of the whole page taken in a real browser (Google), on a phone or a computer. Use it to check how a page looks, before and after your work, or when someone says something looks wrong. Takes about half a minute.',
+                ['type' => 'object', 'properties' => [
+                    'url' => ['type' => 'string', 'description' => 'The full address of the page (https://…), from wp_find or wp_read.'],
+                    'device' => ['type' => 'string', 'enum' => ['mobile', 'desktop'], 'description' => 'Phone (most visitors) or computer. Default phone.'],
+                ], 'required' => ['url']],
+                fn (array $in): string => 'Looking at a page of the website',
+                function (array $in): string|array {
+                    $url = trim((string) ($in['url'] ?? ''));
+                    if (! $this->onTheSite($url)) {
+                        return 'Not looked: give a full https address on the website itself.';
+                    }
+                    try {
+                        $path = $this->shots->take($url, ($in['device'] ?? '') === 'desktop' ? 'desktop' : 'mobile', 'web-shots/looks');
+                    } catch (WebsiteProblem $problem) {
+                        return 'Could not look: '.$problem->getMessage().'.';
+                    }
+
+                    return $this->shots->forAgent($path, 'The page '.$url.' on a '.(($in['device'] ?? '') === 'desktop' ? 'computer' : 'phone').' now');
                 }),
         ];
     }
@@ -65,7 +85,7 @@ class WebsiteTools
                     'ask_first' => $askFirst,
                 ], 'required' => ['id', 'old', 'new']],
                 fn (): string => 'Changing text on the website',
-                fn (array $in): string => $this->change($job, 'text', (int) ($in['id'] ?? 0), fn (array $item): array => [
+                fn (array $in): string|array => $this->change($job, 'text', (int) ($in['id'] ?? 0), fn (array $item): array => [
                     ['old' => (string) ($in['old'] ?? '')], ['old' => (string) ($in['old'] ?? ''), 'new' => (string) ($in['new'] ?? '')],
                 ], (bool) ($in['ask_first'] ?? false), function (array $item) use ($in): ?string {
                     $old = (string) ($in['old'] ?? '');
@@ -90,7 +110,7 @@ class WebsiteTools
                     'ask_first' => $askFirst,
                 ], 'required' => ['id']],
                 fn (): string => 'Setting a Google title and description',
-                fn (array $in): string => $this->change($job, 'seo', (int) ($in['id'] ?? 0), function (array $item) use ($in): array {
+                fn (array $in): string|array => $this->change($job, 'seo', (int) ($in['id'] ?? 0), function (array $item) use ($in): array {
                     $after = array_intersect_key($in, array_flip(['title', 'description', 'focus']));
                     $before = array_intersect_key((array) ($item['seo'] ?? []), $after);
 
@@ -136,6 +156,24 @@ class WebsiteTools
 
                     return [array_intersect_key((array) ($item['product'] ?? []), $after), $after];
                 }, false, fn (array $item): ?string => ($item['type'] ?? '') !== 'product' ? 'That is not a product.' : null)),
+            new AgentTool('wp_put_back', 'Put back one of your own live changes on this request, when its "after" picture or the page shows it came out wrong (broken layout, wrong place, wrong language). Then fix it properly or finish saying what went wrong.',
+                ['type' => 'object', 'properties' => [
+                    'change' => ['type' => 'integer', 'description' => 'The change number from the answer of the tool that made it.'],
+                    'why' => ['type' => 'string'],
+                ], 'required' => ['change', 'why']],
+                fn (): string => 'Putting a website change back',
+                function (array $in) use ($job): string {
+                    $change = $job->changes()->whereKey((int) ($in['change'] ?? 0))->first();
+                    if ($change === null || ! $change->canUndo()) {
+                        return 'Not put back: that is not a live change of this request.';
+                    }
+                    if (! $this->work->undo($change)) {
+                        return 'Not put back: '.($change->fresh()->error ?? 'the website refused it').' Tell the owner with website_to_owner if the page is broken.';
+                    }
+                    $change->update(['reject_reason' => mb_substr('The IT Manager put it back: '.trim((string) ($in['why'] ?? '')), 0, 2000)]);
+
+                    return 'Put back: the page is as it was before this change.';
+                }),
             new AgentTool('website_refuse', 'Refuse this request because it does not make sense as asked: it would hurt the site, contradict the SEO system or a fact, is unclear, or is not website work. Give a clear reason and what would work instead; the one who asked then changes it or drops it. Do not refuse just because it is work.',
                 ['type' => 'object', 'properties' => ['reason' => ['type' => 'string', 'description' => 'Why, and what would make it acceptable.']], 'required' => ['reason']],
                 fn (): string => 'Refusing the request with a reason',
@@ -286,8 +324,9 @@ class WebsiteTools
      *
      * @param  Closure(array<string, mixed>): array{0: array<string, mixed>|null, 1: array<string, mixed>}  $values  [before, after]
      * @param  (Closure(array<string, mixed>): ?string)|null  $check  a reason to stop, or null
+     * @return string|list<array<string, mixed>>
      */
-    private function change(WebJob $job, string $kind, int $id, Closure $values, bool $askFirst = false, ?Closure $check = null): string
+    private function change(WebJob $job, string $kind, int $id, Closure $values, bool $askFirst = false, ?Closure $check = null): string|array
     {
         if (($stop = $this->stopped($job)) !== null) {
             return $stop;
@@ -313,13 +352,40 @@ class WebsiteTools
         return $job->status === 'new' ? null : 'Not done: this request is no longer with you ('.(WebJob::STATUSES[$job->status] ?? $job->status).').';
     }
 
-    private function outcome(WebChange $change): string
+    /**
+     * What the IT Manager reads back: for a live change, the page before and after it,
+     * so he checks his own work with his eyes.
+     *
+     * @return string|list<array<string, mixed>>
+     */
+    private function outcome(WebChange $change): string|array
     {
-        return match ($change->status) {
-            'applied' => 'Done, live now'.($change->wp_link ? ' ('.$change->wp_link.')' : '').'. Check it reads well; it can be put back from the Website work page.',
-            'waiting' => 'Prepared; it waits for Mohmd or the owner to approve ('.$change->why_approval.').',
+        $text = match ($change->status) {
+            'applied' => 'Change #'.$change->id.' done, live now'.($change->wp_link ? ' ('.$change->wp_link.')' : '').'.',
+            'waiting' => 'Change #'.$change->id.' prepared; it waits for Mohmd or the owner to approve ('.$change->why_approval.'). The "after" picture is taken when it goes live.',
             default => 'Not done: '.($change->error ?? 'the website refused it').'.',
         };
+        if ($change->shot_note) {
+            $text .= ' '.$change->shot_note;
+        }
+        if ($change->status !== 'applied' || $change->after_shot === null) {
+            return $change->status === 'applied' ? $text.' Check it reads well (wp_look shows the page).' : $text;
+        }
+
+        return [
+            ['type' => 'text', 'text' => $text.' Compare the two pictures: is the change there, in the right place and language, and is nothing else broken? If it came out wrong, put it back with wp_put_back.'],
+            ...($change->before_shot !== null ? $this->shots->forAgent($change->before_shot, 'BEFORE the change') : []),
+            ...$this->shots->forAgent($change->after_shot, 'AFTER the change'),
+        ];
+    }
+
+    /** An https address on the connected website (or its www twin). */
+    private function onTheSite(string $url): bool
+    {
+        $site = strtolower((string) parse_url((string) $this->wp->siteUrl(), PHP_URL_HOST));
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        return $site !== '' && str_starts_with(strtolower($url), 'https://') && preg_replace('/^www\./', '', $host) === preg_replace('/^www\./', '', $site);
     }
 
     /** @param  Closure(): array<mixed>  $read */

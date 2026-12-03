@@ -11,10 +11,12 @@ use App\Models\WebJob;
 use App\Office\AgentModel;
 use App\Office\Team;
 use App\Office\Tools\AgentTool;
+use App\Office\Website\PageShot;
 use App\Office\Website\WordPressClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\Fakes\FakeAgentModel;
 use Tests\TestCase;
 
@@ -28,6 +30,9 @@ class WebsiteWorkTest extends TestCase
     private array $pages = [];
 
     private bool $admin = false;
+
+    /** @var list<string> Pages Google was asked to picture. */
+    private array $pictured = [];
 
     protected function setUp(): void
     {
@@ -46,6 +51,11 @@ class WebsiteWorkTest extends TestCase
         ];
 
         Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'pagespeedonline')) {
+                $this->pictured[] = (string) $request->data()['url'];
+
+                return Http::response(['lighthouseResult' => ['fullPageScreenshot' => ['screenshot' => ['data' => 'data:image/png;base64,'.base64_encode($this->png())]]]]);
+            }
             $path = parse_url($request->url(), PHP_URL_PATH);
             if (! preg_match('~^/wp-json/wanaan-office/v1/(.*)$~', (string) $path, $m)) {
                 return Http::response([], 404);
@@ -56,6 +66,11 @@ class WebsiteWorkTest extends TestCase
             if (preg_match('~^item/(\d+)/text$~', $m[1])) {
                 $data = $request->data();
                 $found = str_contains(implode("\n", array_merge(...array_map(fn ($p) => $p['texts'], $this->pages))), (string) $data['old']);
+                if ($found && empty($data['check_only'])) {
+                    foreach ($this->pages as $id => $page) {
+                        $this->pages[$id]['texts'] = array_map(fn ($t) => str_replace((string) $data['old'], (string) $data['new'], $t), $page['texts']);
+                    }
+                }
 
                 return $found ? Http::response(['done' => empty($data['check_only']), 'ok' => true, 'new' => $data['new'] ?? null]) : Http::response(['code' => 'not_found', 'message' => 'That exact text is not on this page.'], 409);
             }
@@ -74,6 +89,16 @@ class WebsiteWorkTest extends TestCase
 
             return Http::response([], 404);
         });
+    }
+
+    /** A tall page picture: two pieces for the agent. */
+    private function png(): string
+    {
+        $image = imagecreatetruecolor(400, 2000);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
     }
 
     private function tool(string $agent, string $name, ?string $channel = null): AgentTool
@@ -308,5 +333,85 @@ class WebsiteWorkTest extends TestCase
 
         $this->actingAs(User::factory()->create())->put(route('settings.website'), ['wp_url' => 'https://www.site.test', 'wp_user' => 'x', 'wp_password' => 'y'])->assertForbidden();
         $this->actingAs($owner)->get(route('website.plugin'))->assertOk()->assertHeader('Content-Type', 'application/zip');
+    }
+
+    public function test_each_live_change_keeps_a_picture_before_and_after_and_the_it_manager_sees_both(): void
+    {
+        Storage::fake('local');
+        Setting::write(PageShot::KEY, 'AIza'.str_repeat('x', 35));
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'Airport heading', 'details' => 'x']);
+
+        $result = ($this->tool('it', 'wp_change_text', $job->channel())->run)(['id' => 10, 'old' => 'Book your airport ride today', 'new' => 'Book your airport transfer today']);
+
+        $change = WebChange::sole();
+        $this->assertSame('applied', $change->status);
+        Storage::disk('local')->assertExists([$change->before_shot, $change->after_shot]);
+        $this->assertNotSame($change->before_shot, $change->after_shot);
+        $this->assertCount(2, $this->pictured);
+        $this->assertStringStartsWith('https://www.site.test/airport/?office_check=', $this->pictured[0]);
+
+        // He reads back the words and the page before and after, each in two pieces.
+        $this->assertIsArray($result);
+        $this->assertStringContainsString('Change #'.$change->id.' done, live now', $result[0]['text']);
+        $this->assertCount(4, array_filter($result, fn (array $block): bool => $block['type'] === 'image'));
+
+        // A second change on the same page right after uses the last "after" as its "before".
+        ($this->tool('it', 'wp_set_seo', $job->channel())->run)(['id' => 10, 'title' => 'Airport transfer in Bahrain']);
+        $this->assertSame($change->after_shot, WebChange::where('kind', 'seo')->sole()->before_shot);
+        $this->assertCount(3, $this->pictured);
+
+        // Only the owner and approvers open the pictures.
+        $this->actingAs(User::factory()->create())->get(route('website.shot', [$change, 'after']))->assertForbidden();
+        $mohmd = User::factory()->create(['approves_website' => true]);
+        $this->actingAs($mohmd)->get(route('website.shot', [$change, 'before']))->assertOk();
+        $this->actingAs($mohmd)->get(route('website'))->assertOk()->assertSee(route('website.shot', [$change, 'after']));
+    }
+
+    public function test_an_approved_change_gets_its_after_picture_once_live_and_a_missing_key_never_stops_a_change(): void
+    {
+        Storage::fake('local');
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'Home', 'details' => 'x']);
+
+        // No key: the change still happens, the reason is noted.
+        $result = ($this->tool('it', 'wp_set_seo', $job->channel())->run)(['id' => 10, 'title' => 'New title']);
+        $this->assertIsString($result);
+        $this->assertSame('applied', WebChange::sole()->status);
+        $this->assertStringContainsString('PageSpeed key is not set', WebChange::sole()->shot_note);
+
+        Setting::write(PageShot::KEY, 'AIza'.str_repeat('x', 35));
+        ($this->tool('it', 'wp_change_text', $job->channel())->run)(['id' => 1, 'old' => 'Welcome to Wanaan', 'new' => 'Welcome to Wanaan Bahrain']);
+        $home = WebChange::where('wp_id', 1)->sole();
+        $this->assertSame('waiting', $home->status);
+        $this->assertNotNull($home->before_shot);
+        $this->assertNull($home->after_shot);
+
+        $this->actingAs(User::factory()->owner()->create())->post(route('website.approve', $home));
+        $this->app->terminate();
+        $this->assertNotNull($home->fresh()->after_shot);
+        Storage::disk('local')->assertExists($home->fresh()->after_shot);
+    }
+
+    public function test_the_it_manager_looks_at_pages_of_the_site_only_and_puts_back_his_own_change(): void
+    {
+        Storage::fake('local');
+        Setting::write(PageShot::KEY, 'AIza'.str_repeat('x', 35));
+        $look = $this->tool('it', 'wp_look');
+
+        $this->assertStringContainsString('Not looked', ($look->run)(['url' => 'https://example.com/']));
+        $blocks = ($look->run)(['url' => 'https://site.test/airport/', 'device' => 'desktop']);
+        $this->assertSame('image', $blocks[1]['type']);
+        $this->assertStringContainsString('strategy=desktop', (string) Http::recorded(fn (Request $r) => str_contains($r->url(), 'pagespeedonline'))->last()[0]->url());
+        $this->assertCount(1, Storage::disk('local')->allFiles('web-shots/looks'));
+
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'Airport heading', 'details' => 'x']);
+        ($this->tool('it', 'wp_change_text', $job->channel())->run)(['id' => 10, 'old' => 'Book your airport ride today', 'new' => 'Book your airport transfer today']);
+        $change = WebChange::sole();
+        $other = WebJob::create(['agent' => 'mkt', 'title' => 'Other', 'details' => 'x']);
+        $this->assertStringContainsString('Not put back', ($this->tool('it', 'wp_put_back', $other->channel())->run)(['change' => $change->id, 'why' => 'x']));
+
+        $this->assertStringContainsString('Put back', ($this->tool('it', 'wp_put_back', $job->channel())->run)(['change' => $change->id, 'why' => 'The heading broke onto two lines.']));
+        $this->assertSame('undone', $change->fresh()->status);
+        $this->assertNull($change->fresh()->undone_by);
+        $this->assertStringContainsString('broke onto two lines', $change->fresh()->reject_reason);
     }
 }

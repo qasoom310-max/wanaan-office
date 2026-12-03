@@ -42,6 +42,7 @@
                     </div>
                     {{-- In full and exactly as it will be saved (links and markup included), so the approver sees everything. --}}
                     @foreach ($describe($change) as $line)<div style="white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:12px">{{ $line }}</div>@endforeach
+                    @include('website._shots')
                     <div class="meta"><span>For request #{{ $change->web_job_id }}: {{ $change->job->title }}</span>@if($change->wp_link && preg_match('~^https?://~i', $change->wp_link))<a href="{{ $change->wp_link }}" target="_blank" rel="noopener">Open the page</a>@endif</div>
                     @if ($mayApprove)
                         <div class="inline-form">
@@ -95,6 +96,7 @@
                                         <div class="meta" style="display:grid;gap:4px">
                                             <span><b>{{ \App\Models\WebChange::KINDS[$change->kind] ?? $change->kind }}</b>@if($change->wp_title) · {{ $change->wp_title }}@endif · {{ \App\Models\WebChange::STATES[$change->status] ?? $change->status }}@if($change->applied_at) · {{ $change->applied_at->diffForHumans() }}@endif @if($change->wp_link && preg_match('~^https?://~i', $change->wp_link))· <a href="{{ $change->wp_link }}" target="_blank" rel="noopener">open</a>@endif</span>
                                             @foreach ($describe($change) as $line)<span class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $line }}</span>@endforeach
+                                            @include('website._shots')
                                             @if ($change->error)<span class="muted">{{ $change->error }}</span>@endif
                                             @if ($change->reject_reason)<span class="muted">Why not approved: {{ $change->reject_reason }}</span>@endif
                                             @if ($mayApprove && $change->canUndo())

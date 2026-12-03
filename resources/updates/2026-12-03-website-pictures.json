@@ -1,0 +1,23 @@
+{
+    "area": "agents",
+    "title": "Every website change now has a picture of the page before and after",
+    "points": [
+        "When the IT Manager changes the website, the office takes a picture of the page before the change and after it.",
+        "The IT Manager looks at both pictures himself and checks his own work; if it came out wrong he puts it back and fixes it.",
+        "He can also look at any page of wanaan-bh.com as a visitor sees it, on a phone or a computer.",
+        "The owner and Mohmd see the two pictures side by side on each change on the Website work page."
+    ],
+    "details": [
+        "Before, the IT Manager could only read the words of a page. He could not see how it looked, so a change that broke the layout or landed in the wrong place was only noticed when a person opened the page.",
+        "Now Google opens the page in a real browser, the way a visitor on a phone sees it, and the office keeps the picture. One is taken just before each change and one just after it goes live. For a change that waits for approval, the \"after\" picture is taken a minute after it is approved.",
+        "The IT Manager gets both pictures back straight after each live change. He compares them: is the change there, in the right place and language, and is nothing else broken? If not, he puts the change back himself and either fixes it or says what went wrong.",
+        "A picture never stops a change. If one cannot be taken (Google is busy, or the page is not public, like a blog draft), the reason is written on the change instead.",
+        "Pictures of changes are kept. Pictures the IT Manager takes only to look at a page are cleared after three days."
+    ],
+    "guide": [
+        "Open \"Website work\" in the menu at the top.",
+        "Open \"Changes\" on a request. Each change shows \"Before\" and \"After\" side by side; press a picture to open the whole page.",
+        "Changes under \"Waiting for a check\" show the \"Before\" picture, so you see the page as it is now before you approve.",
+        "Owner, once: pictures need a Google PageSpeed key in Settings → Website pictures. Until it is there, changes still work, just without pictures."
+    ]
+}

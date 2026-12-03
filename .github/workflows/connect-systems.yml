@@ -23,6 +23,10 @@ on:
         description: 'Create that SEO project if it does not exist yet (name only, no website address)'
         type: boolean
         default: false
+      pictures:
+        description: 'Copy the SEO system''s Google PageSpeed key to the office (website pictures)'
+        type: boolean
+        default: false
 
 jobs:
   connect:
@@ -34,6 +38,7 @@ jobs:
       DO_SEO: ${{ inputs.seo }}
       WRITE_NAME: ${{ inputs.seo_write_project }}
       CREATE: ${{ inputs.create_project }}
+      DO_PICTURES: ${{ inputs.pictures }}
 
     steps:
       - name: Setup SSH agent
@@ -50,7 +55,7 @@ jobs:
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "PHP='$PHP_BIN' OFFICE='${{ secrets.DEPLOY_PATH }}' DO_ERP='$DO_ERP' DO_SEO='$DO_SEO' CREATE='$CREATE' WRITE_NAME=$(printf '%q' "$WRITE_NAME") bash -s" <<'REMOTE'
+            "PHP='$PHP_BIN' OFFICE='${{ secrets.DEPLOY_PATH }}' DO_ERP='$DO_ERP' DO_SEO='$DO_SEO' DO_PICTURES='$DO_PICTURES' CREATE='$CREATE' WRITE_NAME=$(printf '%q' "$WRITE_NAME") bash -s" <<'REMOTE'
           set -uo pipefail
 
           # The folder of the site whose .env says it lives at this address.
@@ -126,6 +131,16 @@ jobs:
             printf '%s\n' "$OUT" | grep "may read"
             (cd "$OFFICE" && OFFICE_SEO_KEY="$KEY" $PHP artisan office:connect-seo https://seo.wanaan-bh.com $WRITES) || exit 1
             unset KEY OUT
+          fi
+
+          if [ "$DO_PICTURES" = "true" ]; then
+            SEO=$(find_site 'seo.wanaan-bh.com') || SEO=$(find_app 'app/Models/Campaign.php') || { echo "SEO folder not found on this server account."; exit 1; }
+            # Read in the SEO app, written in the office app; the key is never printed.
+            PSKEY=$(cd "$SEO" && $PHP artisan tinker --execute='echo App\Models\Setting::read(App\Models\Setting::GOOGLE_PAGESPEED_KEY) ?? "";' 2>/dev/null | grep -oE 'AIza[0-9A-Za-z_-]{35}' | head -1)
+            [ -n "$PSKEY" ] || { echo "The SEO system has no PageSpeed key."; exit 1; }
+            (cd "$OFFICE" && PSKEY="$PSKEY" $PHP artisan tinker --execute='App\Models\Setting::write(App\Office\Website\PageShot::KEY, getenv("PSKEY"));' >/dev/null 2>&1) || { echo "Could not save the key in the office."; exit 1; }
+            unset PSKEY
+            echo "Website pictures are on in the office."
           fi
 
           echo "Done."

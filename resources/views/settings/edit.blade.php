@@ -66,6 +66,19 @@
         <button class="btn" type="submit">Connect the website</button>
     </form>
 
+    <form method="POST" action="{{ route('settings.pictures') }}" class="panel" style="max-width:560px" id="pictures">
+        @csrf
+        @method('PUT')
+        <b>Website pictures</b>
+        @if ($picturesReady)
+            <p class="muted" style="margin:0">On. The IT Manager takes a picture of the page before and after every change (shown on the Website work page), and can look at any page of the site to check it. Save a new key below to replace it.</p>
+        @else
+            <p class="muted" style="margin:0">Off. Pictures are taken by Google PageSpeed, which needs a free key: Google Cloud Console → APIs &amp; Services → enable "PageSpeed Insights API" → Credentials → Create credentials → API key. Paste it here.</p>
+        @endif
+        <input class="field" type="password" name="pagespeed_key" placeholder="AIza…" aria-label="Google PageSpeed key" autocomplete="off" required>
+        <button class="btn" type="submit">Save the picture key</button>
+    </form>
+
     <div class="panel" style="max-width:560px">
         <b>SEO system</b>
         @if ($seoConnected)

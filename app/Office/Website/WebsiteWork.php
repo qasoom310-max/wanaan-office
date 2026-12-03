@@ -20,7 +20,9 @@ use App\Office\Team;
  *   (also prices, phone numbers and links written in page text), publishing or
  *   unpublishing, and everything past the daily limit.
  *
- * Every change keeps what was there before, so a person can put it back.
+ * Every change keeps what was there before, so a person can put it back, and a
+ * picture of the page before and after it (owner, 2026-12-03), so anyone can see
+ * what changed without opening WordPress.
  */
 class WebsiteWork
 {
@@ -30,7 +32,7 @@ class WebsiteWork
     /** Blog drafts the IT Manager may write in 24 hours. */
     public const DRAFTS_PER_DAY = 10;
 
-    public function __construct(private WordPressClient $wp, private Team $team) {}
+    public function __construct(private WordPressClient $wp, private Team $team, private PageShot $shots) {}
 
     /**
      * The reason a change must wait for a person, or null when it may go live now.
@@ -94,9 +96,10 @@ class WebsiteWork
             'why_approval' => $why,
             'status' => 'waiting',
         ]);
+        $this->picture($change, 'before');
 
-        if ($why === null) {
-            $this->apply($change);
+        if ($why === null && $this->apply($change)) {
+            $this->picture($change, 'after');
         }
 
         return $change->refresh();
@@ -155,7 +158,7 @@ class WebsiteWork
      * Put back what was there before, only if the page still shows this change (so a
      * later edit, by the office or by a person in WordPress, is never overwritten).
      */
-    public function undo(WebChange $change, User $by): bool
+    public function undo(WebChange $change, ?User $by = null): bool
     {
         if (! $change->canUndo() || WebChange::whereKey($change->id)->where('status', 'applied')->update(['status' => 'applying']) !== 1) {
             return false;
@@ -184,13 +187,50 @@ class WebsiteWork
                 throw new WebsiteProblem('the website did not confirm it');
             }
         } catch (WebsiteProblem $problem) {
-            $change->update(['status' => 'applied', 'error' => 'Could not put it back: '.$problem->getMessage().'.']);
+            $change->update(['status' => 'applied', 'error' => 'Could not put it back: '.rtrim($problem->getMessage(), '.').'.']);
 
             return false;
         }
-        $change->update(['status' => 'undone', 'error' => null, 'undone_by' => $by->id]);
+        $change->update(['status' => 'undone', 'error' => null, 'undone_by' => $by?->id]);
 
         return true;
+    }
+
+    /**
+     * Take the picture of the page before or after the change. A picture that cannot be
+     * taken never stops the change: the reason is noted on it instead.
+     *
+     * @param  'before'|'after'  $which
+     */
+    public function picture(WebChange $change, string $which): void
+    {
+        $reason = match (true) {
+            $change->kind === 'draft' => 'A draft is not public, so it has no picture.',
+            ! $change->canPicture() => 'The page has no public address to picture.',
+            ! PageShot::ready() => 'No pictures: the Google PageSpeed key is not set in Settings.',
+            default => null,
+        };
+        // The page was just pictured after an earlier change on it: that is its "before" now.
+        if ($reason === null && $which === 'before') {
+            $recent = WebChange::where('wp_link', $change->wp_link)->whereKeyNot($change->id)->where('status', 'applied')
+                ->whereNotNull('after_shot')->where('updated_at', '>=', now()->subMinutes(10))->latest('updated_at')->value('after_shot');
+            if ($recent !== null) {
+                $change->update(['before_shot' => $recent]);
+
+                return;
+            }
+        }
+        if ($reason === null) {
+            try {
+                $change->update([$which.'_shot' => $this->shots->take((string) $change->wp_link)]);
+
+                return;
+            } catch (WebsiteProblem $problem) {
+                $reason = 'No '.$which.' picture: '.$problem->getMessage().'.';
+            }
+        }
+        $notes = array_filter([$change->shot_note, $reason]);
+        $change->update(['shot_note' => mb_substr(implode(' ', array_unique($notes)), 0, 500)]);
     }
 
     /**

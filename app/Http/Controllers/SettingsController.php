@@ -9,6 +9,7 @@ use App\Office\Erp\ErpProblem;
 use App\Office\Seo\SeoClient;
 use App\Office\Spending;
 use App\Office\Team;
+use App\Office\Website\PageShot;
 use App\Office\Website\WebsiteProblem;
 use App\Office\Website\WordPressClient;
 use Illuminate\Http\RedirectResponse;
@@ -32,6 +33,7 @@ class SettingsController extends Controller
             'wpConnected' => $wp->isConnected(),
             'wpUrl' => $wp->siteUrl(),
             'wpUser' => Setting::read(WordPressClient::USER),
+            'picturesReady' => PageShot::ready(),
             'connected' => $model->isConfigured(),
             // Only the last four characters are ever shown back.
             'keyEnding' => $key !== null ? substr($key, -4) : null,
@@ -68,6 +70,18 @@ class SettingsController extends Controller
         $missing = array_keys(array_filter(['Elementor' => ! data_get($status, 'has.elementor'), 'Rank Math' => ! data_get($status, 'has.rank_math'), 'editing pages' => ! data_get($status, 'can.edit_others_pages'), 'editing products' => ! data_get($status, 'can.edit_products')]));
 
         return back()->with('status', 'Website connected as '.trim($data['wp_user']).'.'.($missing !== [] ? ' Not available: '.implode(', ', $missing).'.' : ''));
+    }
+
+    /**
+     * The Google PageSpeed key the IT Manager uses to take pictures of the website's
+     * pages. Saved encrypted; never shown back.
+     */
+    public function pictures(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['pagespeed_key' => ['required', 'string', 'regex:/^AIza[0-9A-Za-z_\-]{35}$/']], ['pagespeed_key.regex' => 'That is not a Google API key (it starts with AIza and is 39 characters).']);
+        Setting::write(PageShot::KEY, $data['pagespeed_key']);
+
+        return back()->with('status', 'Picture key saved. The IT Manager now takes a picture of the page before and after each change.');
     }
 
     /** The monthly AI budget: once it is used up, agents stop calling the AI. */

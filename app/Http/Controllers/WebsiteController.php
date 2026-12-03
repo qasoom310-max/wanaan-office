@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\PictureWebChange;
 use App\Models\Message;
 use App\Models\WebChange;
 use App\Models\WebJob;
@@ -11,7 +12,9 @@ use App\Office\Website\WordPressClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
 
 /**
@@ -138,8 +141,21 @@ class WebsiteController extends Controller
             return back()->withErrors(['change' => 'Someone else is approving this change right now.']);
         }
         $work->settle($change->job, $change, $request->user());
+        if ($ok && $change->canPicture()) {
+            PictureWebChange::dispatchAfterResponse($change->id);
+        }
 
-        return $ok ? back()->with('status', 'Approved: it is live now.') : back()->withErrors(['change' => 'Not made: '.$change->error.' The IT Manager has been told.']);
+        return $ok ? back()->with('status', 'Approved: it is live now. The "after" picture follows in a minute.') : back()->withErrors(['change' => 'Not made: '.$change->error.' The IT Manager has been told.']);
+    }
+
+    /** A picture of the page before or after a change, for the people who see this page. */
+    public function shot(Request $request, WebChange $change, string $which): StreamedResponse
+    {
+        abort_unless(WebsiteWork::mayApprove($request->user()), 403);
+        $path = $which === 'before' ? $change->before_shot : $change->after_shot;
+        abort_if($path === null || ! Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, max-age=86400']);
     }
 
     public function reject(Request $request, WebChange $change, WebsiteWork $work): RedirectResponse
