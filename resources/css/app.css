@@ -224,3 +224,6 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 .thread-form { display: flex; gap: 8px; align-items: flex-end; }
 .thread-form textarea { flex: 1; min-width: 0; resize: vertical; }
 .small { font-size: 12px; margin-top: 6px; }
+
+/* The "Install app" button stays hidden until the browser offers to install. */
+[hidden] { display: none !important; }
