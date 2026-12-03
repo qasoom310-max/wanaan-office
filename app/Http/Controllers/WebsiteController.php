@@ -165,7 +165,7 @@ class WebsiteController extends Controller
             return back()->withErrors(['change' => 'This change was already decided.']);
         }
         $reason = trim($request->validate(['reason' => ['required', 'string', 'max:2000']])['reason']);
-        if (WebChange::whereKey($change->id)->where('status', 'waiting')->update(['status' => 'rejected', 'reject_reason' => $reason, 'decided_by' => $request->user()->id]) !== 1) {
+        if (WebChange::whereKey($change->id)->where('status', 'waiting')->update(['status' => 'rejected', 'reject_reason' => $reason, 'decided_by' => $request->user()->id, 'decided_at' => now()]) !== 1) {
             return back()->withErrors(['change' => 'This change was already decided.']);
         }
         $change->refresh();

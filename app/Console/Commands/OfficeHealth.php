@@ -25,6 +25,7 @@ class OfficeHealth extends Command
         $this->line('Budget: '.($spending->budget() !== null ? '$'.number_format($spending->budget(), 2) : 'none').', used this month: $'.number_format($spending->thisMonth(), 2).', Marketing Manager mode: '.$spending->modeFor('mkt').', Secretary mode: '.$spending->modeFor('sec'));
         $wp = app(WordPressClient::class);
         $this->line('Website: '.($wp->isConnected() ? 'connected' : 'NOT connected').', pictures: '.(PageShot::ready() ? 'on' : 'off').', people who approve website changes (besides the owner): '.User::where('approves_website', true)->count());
+        $this->line('Email: mailer '.config('mail.default').', server '.(config('mail.mailers.smtp.host') ?: '—').', from '.(config('mail.from.address') ?: '—').', approvers with an email: '.User::where('approves_website', true)->whereNotNull('email')->count().', owners with an email: '.User::where('is_owner', true)->whereNotNull('email')->count());
         $this->line('Messages: '.Message::count().' (from agents: '.Message::whereNotNull('agent')->count().'), last at '.(Message::max('created_at') ?? '—'));
         $this->line('Turns by status: '.json_encode(AgentRun::query()->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')));
         $this->line('Last 15 turns:');

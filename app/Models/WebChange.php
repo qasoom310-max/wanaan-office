@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One change on the website, kept with what was there before so it can be put back.
  */
-#[Fillable(['web_job_id', 'kind', 'wp_id', 'wp_title', 'wp_link', 'before', 'after', 'why_approval', 'status', 'error', 'reject_reason', 'decided_by', 'undone_by', 'applied_at', 'before_shot', 'after_shot', 'shot_note'])]
+#[Fillable(['web_job_id', 'kind', 'wp_id', 'wp_title', 'wp_link', 'before', 'after', 'why_approval', 'status', 'error', 'reject_reason', 'decided_by', 'undone_by', 'applied_at', 'before_shot', 'after_shot', 'shot_note', 'decided_at', 'alerted_at', 'owner_alerted_at'])]
 class WebChange extends Model
 {
     public const KINDS = [
@@ -23,7 +23,7 @@ class WebChange extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['before' => 'array', 'after' => 'array', 'applied_at' => 'datetime'];
+        return ['before' => 'array', 'after' => 'array', 'applied_at' => 'datetime', 'decided_at' => 'datetime', 'alerted_at' => 'datetime', 'owner_alerted_at' => 'datetime'];
     }
 
     /** @return BelongsTo<WebJob, $this> */

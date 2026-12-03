@@ -1,0 +1,21 @@
+{
+    "area": "agents",
+    "title": "Emails for website changes that wait, and a Thursday report on the week",
+    "points": [
+        "When the IT Manager prepares a change that needs a check, Mohmd gets an email straight away.",
+        "The owner gets an email only when a change has waited more than a day without a decision.",
+        "Every Thursday evening the owner gets the week: what Mohmd approved or turned down, how long he took, what still waits, and what the IT Manager did.",
+        "A quiet week, with nothing done and nothing waiting, sends no email."
+    ],
+    "details": [
+        "Before, a change waiting for a check only showed as a number on the Website work link, so it could sit for days if nobody opened the office.",
+        "Now the people who approve website changes (Mohmd) get one email as soon as changes start waiting: what will change, on which page, and why it waits, with a button to open Website work. Several changes prepared together come in one email.",
+        "If a change is still waiting after 24 hours, the owner is emailed once about it, so he can approve it himself or remind Mohmd. If nobody but the owner approves, the owner gets the first email instead.",
+        "On Thursday from 17:00 the owner gets the week on the website: for Mohmd, how many changes he approved, did not approve and put back, his average and slowest time to decide, the share decided within a day, and whether he was faster or slower than the week before. It also shows what still waits and how many requests the IT Manager finished, refused, and made live himself.",
+        "Emails go to the address each person signs in with."
+    ],
+    "guide": [
+        "Mohmd: when the email comes, press \"Open Website work\", look at the change and its \"Before\" picture under \"Waiting for a check\", then approve it or write why not.",
+        "Owner: nothing to do. You hear only when something has waited over a day, and on Thursday evening."
+    ]
+}

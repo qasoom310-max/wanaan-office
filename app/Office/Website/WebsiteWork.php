@@ -2,6 +2,7 @@
 
 namespace App\Office\Website;
 
+use App\Jobs\AlertWebsiteApprovers;
 use App\Jobs\RunAgent;
 use App\Models\AgentRun;
 use App\Models\Message;
@@ -101,6 +102,9 @@ class WebsiteWork
 
         if ($why === null && $this->apply($change)) {
             $this->picture($change, 'after');
+        } elseif ($why !== null) {
+            // Mohmd (or the owner) hears of it by email once this turn is over.
+            AlertWebsiteApprovers::dispatchAfterResponse();
         }
 
         return $change->refresh();
@@ -122,6 +126,7 @@ class WebsiteWork
         } catch (WebsiteProblem $problem) {
             $change->update([
                 'status' => $problem->noAnswer ? 'unknown' : 'failed',
+                'decided_at' => $by !== null ? now() : null,
                 'error' => $problem->noAnswer ? 'The website did not answer in time: the change may or may not be live. Open the page to check.' : $problem->getMessage(),
                 'decided_by' => $by?->id,
             ]);
@@ -129,7 +134,7 @@ class WebsiteWork
             return false;
         }
         if (($result['done'] ?? false) !== true) {
-            $change->update(['status' => 'failed', 'error' => 'The website did not confirm the change.', 'decided_by' => $by?->id]);
+            $change->update(['status' => 'failed', 'error' => 'The website did not confirm the change.', 'decided_by' => $by?->id, 'decided_at' => $by !== null ? now() : null]);
 
             return false;
         }
@@ -150,7 +155,7 @@ class WebsiteWork
         } elseif ($change->kind === 'status' && isset($result['before'])) {
             $before = ['status' => (string) $result['before']];
         }
-        $change->fill(['status' => 'applied', 'before' => $before, 'after' => $after, 'applied_at' => now(), 'decided_by' => $by?->id, 'error' => null])->save();
+        $change->fill(['status' => 'applied', 'before' => $before, 'after' => $after, 'applied_at' => now(), 'decided_by' => $by?->id, 'decided_at' => $by !== null ? now() : null, 'error' => null])->save();
         $this->pageChanged($change);
 
         return true;
