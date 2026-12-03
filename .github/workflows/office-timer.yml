@@ -1,0 +1,31 @@
+name: Office timer (every 10 minutes)
+
+# This Hostinger account cannot change cron over SSH, so GitHub runs the office's
+# catch-up beat: stuck agent turns, waiting turns, website emails. Prints counts only.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: office-timer
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
+    steps:
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+      - name: Tick
+        run: |
+          ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+            "cd ${{ secrets.DEPLOY_PATH }} && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null & sleep 20; cat ${{ secrets.DEPLOY_PATH }}/storage/logs/tick.log 2>/dev/null | tail -5"
