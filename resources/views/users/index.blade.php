@@ -22,7 +22,7 @@
                     <span>
                         <b>{{ $user->name }}</b> <span class="muted">{{ $user->email }}</span>
                         · {{ $user->isOwner() ? 'Owner' : 'Staff' }}
-                        @if ($user->approves_website && ! $user->isOwner()) · approves website changes@endif
+                        @if ($user->approves_website && ! $user->isOwner()) · approves website changes @endif
                         @if ($user->isDisabled()) · <b>turned off</b>@endif
                         @if ($user->must_change_password && ! $user->isDisabled()) · <span class="muted">has not chosen a password yet</span>@endif
                         @if ($user->is(auth()->user())) · <span class="muted">you</span>@endif

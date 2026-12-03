@@ -78,4 +78,12 @@ class UsersTest extends TestCase
         $private = app(Instructions::class)->agent('mkt', 'private:mkt', false, 'normal', $staff->id);
         $this->assertStringContainsString('NOT the owner', $private);
     }
+
+    public function test_the_users_page_shows_who_approves_website_changes(): void
+    {
+        $owner = User::factory()->owner()->create();
+        User::factory()->create(['name' => 'Mohmd', 'approves_website' => true]);
+
+        $this->actingAs($owner)->get(route('users'))->assertOk()->assertSee('approves website changes')->assertSee('Stop approving website changes');
+    }
 }
