@@ -22,6 +22,10 @@
         </p>
     </div>
 
+    @if ($lastTick === null || $lastTick->lt(now()->subMinutes(45)))
+        <div class="err" role="alert"><b>The office timer has stopped</b> (last ran {{ $lastTick?->diffForHumans() ?? 'never' }}). Routines, reports and retries do not start without it. Add the timer line from <a href="{{ route('settings') }}#timer">Settings</a> to Hostinger's Cron Jobs.</div>
+    @endif
+
     <div class="desk-grid">
         <div class="desk-main">
             {{-- 1. The week --}}

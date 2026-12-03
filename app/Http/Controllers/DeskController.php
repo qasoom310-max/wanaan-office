@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\Commands\Tick;
 use App\Models\Idea;
 use App\Models\Message;
 use App\Models\MonthlyReport;
 use App\Models\PlanPage;
 use App\Models\Question;
+use App\Models\Setting;
 use App\Models\WebJob;
 use App\Office\Routines;
 use App\Office\Spending;
 use App\Office\Team;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 /**
@@ -37,6 +40,7 @@ class DeskController extends Controller
             'pages' => PlanPage::where('status', 'planned')->orderBy('sort')->orderBy('id')->get(),
             'webJobs' => WebJob::where('status', 'owner')->orderBy('id')->get(),
             'monthly' => MonthlyReport::latest('id')->limit(6)->get(),
+            'lastTick' => ($tick = Setting::read(Tick::LAST)) ? Carbon::parse($tick) : null,
             'officeData' => [
                 'history' => [Message::MANAGERS => $room],
                 'reads' => [],

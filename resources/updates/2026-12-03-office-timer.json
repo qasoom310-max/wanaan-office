@@ -1,0 +1,18 @@
+{
+    "area": "settings",
+    "title": "My desk warns you when the office timer stops",
+    "points": [
+        "If the timer that starts the routines has not run for 45 minutes, My desk shows a red warning.",
+        "Settings shows when the timer last ran, and the exact line to add in Hostinger so it runs every 10 minutes."
+    ],
+    "details": [
+        "The weekly routines, the monthly reports, the website emails and the retries of stuck website jobs all start from a timer. Until now it ran from GitHub, which can skip or delay it for hours without telling anyone.",
+        "Now the office remembers when the timer last ran. My desk warns you if it has stopped. Settings shows the line to paste into Hostinger's Cron Jobs, so the server runs the timer itself."
+    ],
+    "guide": [
+        "Open the gear icon, then Settings, and find \"Office timer\".",
+        "Press \"Copy the line\".",
+        "In Hostinger hPanel, open Advanced, then Cron Jobs, then Custom. Choose every 10 minutes, paste the line and save.",
+        "After about 10 minutes, \"Last ran\" in Settings should say a few minutes ago."
+    ]
+}

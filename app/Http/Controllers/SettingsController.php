@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\Commands\Tick;
 use App\Models\Setting;
 use App\Office\AgentModel;
 use App\Office\Erp\ErpClient;
@@ -36,6 +37,9 @@ class SettingsController extends Controller
             'wpUser' => Setting::read(WordPressClient::USER),
             'picturesReady' => PageShot::ready(),
             'connected' => $model->isConfigured(),
+            // The line for Hostinger's Cron Jobs: shown only here, to the owner (the path is private).
+            'cronLine' => 'cd '.base_path().' && '.PHP_BINDIR.'/php artisan office:tick >> storage/logs/tick.log 2>&1',
+            'lastTick' => Setting::read(Tick::LAST),
             // Only the last four characters are ever shown back.
             'keyEnding' => $key !== null ? substr($key, -4) : null,
         ]);

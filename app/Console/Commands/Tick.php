@@ -38,8 +38,12 @@ class Tick extends Command
         }
     }
 
+    /** When the last beat started, so the owner is warned when the timer stops. */
+    public const LAST = 'office_tick_at';
+
     private function beat(): int
     {
+        Setting::write(self::LAST, now()->toIso8601String());
         $closed = RunAgent::closeAbandoned();
         // Emails first, so a long resumed turn never holds them up.
         $this->call('office:website-emails');

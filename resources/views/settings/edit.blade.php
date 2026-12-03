@@ -2,6 +2,14 @@
 
 @section('content')
     @include('settings._tabs')
+    <div class="panel" id="timer" style="max-width:720px">
+        <b>Office timer</b>
+        <p class="muted" style="margin:0">The routines, monthly reports, emails and retries start from a timer every 10 minutes. Last ran: <b>{{ $lastTick ? \Illuminate\Support\Carbon::parse($lastTick)->diffForHumans() : 'never' }}</b>.</p>
+        <p class="muted" style="margin:0">In Hostinger: hPanel → Advanced → Cron Jobs → Custom. Set it to run every 10 minutes, paste this line as the command, and save.</p>
+        <code style="display:block;overflow-wrap:anywhere;background:var(--sunk);padding:8px;border-radius:6px;font-size:12px">{{ $cronLine }}</code>
+        <button class="btn ghost sm" type="button" data-copy="{{ $cronLine }}" style="width:max-content">Copy the line</button>
+    </div>
+
     <form class="panel" id="agents" method="POST" action="{{ route('settings.agents') }}" style="max-width:560px">
         @csrf @method('PUT')
         <b>Who is at work</b>
