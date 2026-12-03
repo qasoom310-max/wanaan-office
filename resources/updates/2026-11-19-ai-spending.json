@@ -1,0 +1,10 @@
+{
+    "area": "settings",
+    "title": "AI spending box and a monthly budget",
+    "points": [
+        "A box at the top shows what the AI has cost this month against the monthly budget.",
+        "When the budget is used up, the agents stop until the owner raises it.",
+        "Each desk shows what that agent has spent this month.",
+        "Near the limit the agents write shorter answers, and managers keep a reserve for important work."
+    ]
+}

@@ -1,0 +1,9 @@
+{
+    "area": "facts",
+    "title": "Questions are asked once, and answers become facts",
+    "points": [
+        "Managers may ask the owner as many questions as they need; they wait on the Questions page.",
+        "Answering a question saves it as a fact that every agent reads before it answers.",
+        "A question already answered is never asked again, even in other words or by another agent."
+    ]
+}

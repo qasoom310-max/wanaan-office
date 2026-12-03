@@ -227,3 +227,31 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 
 /* The "Install app" button stays hidden until the browser offers to install. */
 [hidden] { display: none !important; }
+/* ── What's new: the office's own news, newest first ── */
+.dot-new { width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+.dot-new[hidden] { display: none; }
+.upd-tools { display: grid; gap: 10px; }
+.upd-tools .field { width: 100%; }
+.upd-areas { display: flex; flex-wrap: wrap; gap: 6px; }
+.upd-areas a { font: 500 13px inherit; font-family: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 16px; padding: 4px 12px; text-decoration: none; }
+.upd-areas a:hover { border-color: var(--accent); }
+.upd-areas a[aria-current="page"] { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+.upd-day { font: 600 12px ui-monospace, monospace; color: var(--muted); margin: 6px 0 0; }
+.upd { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; display: grid; gap: 8px; }
+.upd-h { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.upd-h h2, .upd-h h1 { margin: 0; font-weight: 700; font-size: 15px; line-height: 1.35; }
+.upd-h h1 { font-size: 20px; }
+.upd ul { list-style: disc; padding-inline-start: 22px; margin: 0; display: grid; gap: 3px; }
+.upd ol { list-style: decimal; padding-inline-start: 22px; margin: 0; display: grid; gap: 4px; }
+.upd p { margin: 0; }
+.upd h3 { margin: 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.upd-more { font-size: 13px; }
+.upd-more a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.upd-more a:hover { text-decoration: underline; }
+.upd-pics { display: grid; gap: 14px; }
+.upd-pic { display: grid; gap: 6px; }
+.upd-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.upd-pair figure { margin: 0; display: grid; gap: 4px; }
+.upd-pair figcaption { font: 600 11px inherit; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.upd-pair img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); }
+.upd-back { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 13px; }

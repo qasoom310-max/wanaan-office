@@ -1,0 +1,9 @@
+{
+    "area": "it-board",
+    "title": "IT board: talk a request over on its card",
+    "points": [
+        "Each request on the IT board has its own discussion with the agent who asked for it, in the same bubbles as the office chats.",
+        "\"Reconsider\" sends a request back with the owner's reason; the agent rethinks it.",
+        "When you agree, close the topic with Approve. The requirement follows what was agreed."
+    ]
+}

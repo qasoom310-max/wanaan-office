@@ -1,3 +1,7 @@
+# Wanaan Office: house rules
+
+- **Every change people can see or feel gets a "What's new" entry in the same commit:** one file in `resources/updates/YYYY-MM-DD-short-name.json` (format: `resources/updates/README.md`). Plain words for the person using the office, a summary (`points`), the full explanation (`details`) and the steps (`guide`), and after/before pictures when the screen changes. Skip it only for a change nobody can notice (a refactor, a test) and say so in the hand-off.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 

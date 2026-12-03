@@ -108,3 +108,20 @@ document.addEventListener('click', async (e) => {
     const target = location.hash && document.querySelector(location.hash + ' details.thread');
     if (target) { target.open = true; target.scrollIntoView({ block: 'center' }); }
 })();
+
+// "What's new": a dot on the menu until this device has seen the newest update.
+// Opening the page marks it seen. Kept per device, like the ERP's page.
+(() => {
+    const SEEN = 'office-updates-seen';
+    const link = document.querySelector('[data-updates-latest]');
+    const page = document.querySelector('[data-updates-page]');
+    let seen = null;
+    try { seen = localStorage.getItem(SEEN); } catch (e) { return; }
+    if (page && page.dataset.updatesPage) {
+        try { localStorage.setItem(SEEN, page.dataset.updatesPage); } catch (e) { /* private mode */ }
+        return;
+    }
+    if (link && link.dataset.updatesLatest !== seen) {
+        link.querySelectorAll('[data-updates-dot], [data-updates-dot-label]').forEach((el) => el.removeAttribute('hidden'));
+    }
+})();

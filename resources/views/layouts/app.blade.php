@@ -41,6 +41,8 @@
                 @php $planWaiting = \App\Models\PlanPage::where('status', 'planned')->count(); @endphp
                 <a href="{{ route('plan') }}" @if(request()->routeIs('plan')) aria-current="page" @endif>Website plan @if($planWaiting)<span class="n">{{ $planWaiting }}</span>@endif</a>
                 <a href="{{ route('reports') }}" @if(request()->routeIs('reports*')) aria-current="page" @endif>Monthly reports</a>
+                @php $latestUpdate = app(\App\Office\Updates\UpdateLog::class)->latestKey(); @endphp
+                <a href="{{ route('updates') }}" @if(request()->routeIs('updates*')) aria-current="page" @endif @if($latestUpdate) data-updates-latest="{{ $latestUpdate }}" @endif>What's new <span class="dot-new" data-updates-dot hidden></span><span class="sr-only" data-updates-dot-label hidden>(something new)</span></a>
                 @can('owner')
                     <a href="{{ route('users') }}" @if(request()->routeIs('users')) aria-current="page" @endif>Users</a>
                     <a href="{{ route('settings') }}" @if(request()->routeIs('settings')) aria-current="page" @endif>Settings</a>

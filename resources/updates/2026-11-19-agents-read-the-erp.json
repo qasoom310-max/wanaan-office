@@ -1,0 +1,10 @@
+{
+    "area": "agents",
+    "title": "Agents read the ERP and the SEO system",
+    "points": [
+        "The Main Accountant reads the company's figures in the ERP. It can only read, never change anything.",
+        "The Limousine and Rent A Car managers read their own part of the ERP.",
+        "Marketing reads the SEO system: pages, posts, backlinks and their history.",
+        "Each lookup shows in the chat while it runs, and totals are counted over every line."
+    ]
+}

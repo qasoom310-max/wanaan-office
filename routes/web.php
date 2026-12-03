@@ -12,6 +12,8 @@ use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StateController;
+use App\Http\Controllers\UpdateController;
+use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsurePasswordChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +43,12 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::get('reports/{report}', [ReportController::class, 'show'])->name('reports.show');
     Route::get('reports/{report}/download', [ReportController::class, 'download'])->name('reports.download');
 
+    Route::get('updates', [UpdateController::class, 'index'])->name('updates');
+    Route::get('updates/{key}', [UpdateController::class, 'show'])->where('key', '\d{4}-\d{2}-\d{2}-[a-z0-9-]+')->name('updates.show');
+    Route::get('updates/{key}/images/{file}', [UpdateController::class, 'image'])
+        ->where(['key' => '\d{4}-\d{2}-\d{2}-[a-z0-9-]+', 'file' => '[a-z0-9][a-z0-9-]*\.(png|jpg|jpeg|webp)'])
+        ->name('updates.image');
+
     Route::middleware('can:owner')->group(function () {
         Route::post('office/names', [NameController::class, 'store'])->name('names.store');
         Route::post('facts', [FactController::class, 'store'])->name('facts.store');
@@ -48,11 +56,11 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         Route::post('it/{idea}', [IdeaController::class, 'decide'])->name('ideas.decide');
         Route::post('it/{idea}/reconsider', [IdeaController::class, 'reconsider'])->name('ideas.reconsider');
         Route::post('website-plan/{page}', [PlanController::class, 'decide'])->name('plan.decide');
-        Route::get('users', [\App\Http\Controllers\UserController::class, 'index'])->name('users');
-        Route::post('users', [\App\Http\Controllers\UserController::class, 'store'])->name('users.store');
-        Route::post('users/{user}/password', [\App\Http\Controllers\UserController::class, 'resetPassword'])->name('users.reset');
-        Route::post('users/{user}/role', [\App\Http\Controllers\UserController::class, 'role'])->name('users.role');
-        Route::post('users/{user}/toggle', [\App\Http\Controllers\UserController::class, 'toggle'])->name('users.toggle');
+        Route::get('users', [UserController::class, 'index'])->name('users');
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::post('users/{user}/password', [UserController::class, 'resetPassword'])->name('users.reset');
+        Route::post('users/{user}/role', [UserController::class, 'role'])->name('users.role');
+        Route::post('users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
         Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::put('settings/budget', [SettingsController::class, 'budget'])->name('settings.budget');

@@ -1,0 +1,31 @@
+{
+    "area": "office",
+    "title": "What's new: every change to the office in one place",
+    "points": [
+        "A new page, \"What's new\", lists every change made to the office, newest first.",
+        "Search it, or show only one part of the office (Agents, IT board, Reports and so on).",
+        "A red dot on \"What's new\" in the menu means there is something you have not seen yet."
+    ],
+    "details": [
+        "Until now nobody could see what had changed in the office unless they asked. New agents, new pages and new rules arrived without notice, so people kept working the old way.",
+        "Now every change is written up on the \"What's new\" page, the same way the ERP has its own. Each update has a short summary, and the bigger ones open to a full explanation, pictures and the steps to use it.",
+        "The red dot is remembered on each computer or phone separately: opening the page on your laptop does not clear it on your phone."
+    ],
+    "guide": [
+        "In the menu at the top, press \"What's new\".",
+        "Read the newest updates at the top. Each date groups the changes made that day.",
+        "To find something, type a word in \"Search the updates…\" and press Enter.",
+        "To see one part of the office only, press its button under the search box, for example \"IT board\". Press \"All\" to see everything again.",
+        "Press \"Full explanation and guide\" under an update to read the whole story and the steps."
+    ],
+    "images": [
+        {
+            "after": "page-after.png",
+            "caption": "The new What's new page: search, the area buttons and the updates by date."
+        },
+        {
+            "after": "menu-after.png",
+            "caption": "The red dot beside What's new in the menu: something you have not seen yet."
+        }
+    ]
+}

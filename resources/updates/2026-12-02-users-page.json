@@ -1,0 +1,9 @@
+{
+    "area": "settings",
+    "title": "Users page: add staff and owners",
+    "points": [
+        "The owner adds staff or owners on the Users page. Each gets a one-time password and must choose their own at first sign-in.",
+        "The owner can give someone a new password, make them owner or staff, or turn their account off.",
+        "Agents know when they are talking to staff and not to the owner."
+    ]
+}

@@ -1,0 +1,10 @@
+{
+    "area": "it-board",
+    "title": "IT board: requests in sections, requirements written for you",
+    "points": [
+        "Improvements the team asks IT for are on the IT board, grouped by where they stand.",
+        "Nothing is built until the owner approves it. After approval the IT Manager writes the requirement.",
+        "\"Copy for Claude Code\" copies the requirement, ready to build.",
+        "A request the owner already approved, put off or saw done is never filed again."
+    ]
+}
