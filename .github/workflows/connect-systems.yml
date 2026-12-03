@@ -23,6 +23,18 @@ on:
         description: 'Create that SEO project if it does not exist yet (name only, no website address)'
         type: boolean
         default: false
+      mail:
+        description: 'Copy the ERP''s email settings to the office (so the office can send email)'
+        type: boolean
+        default: false
+      cron:
+        description: 'Add the office timer (schedule:run every minute) to the server''s cron'
+        type: boolean
+        default: false
+      mail_test_user:
+        description: 'After copying email settings, send a test email to this office user id (blank = none)'
+        required: false
+        default: ''
       pictures:
         description: 'Copy the SEO system''s Google PageSpeed key to the office (website pictures)'
         type: boolean
@@ -39,6 +51,9 @@ jobs:
       WRITE_NAME: ${{ inputs.seo_write_project }}
       CREATE: ${{ inputs.create_project }}
       DO_PICTURES: ${{ inputs.pictures }}
+      DO_MAIL: ${{ inputs.mail }}
+      DO_CRON: ${{ inputs.cron }}
+      MAIL_TEST_USER: ${{ inputs.mail_test_user }}
 
     steps:
       - name: Setup SSH agent
@@ -55,7 +70,7 @@ jobs:
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "PHP='$PHP_BIN' OFFICE='${{ secrets.DEPLOY_PATH }}' DO_ERP='$DO_ERP' DO_SEO='$DO_SEO' DO_PICTURES='$DO_PICTURES' CREATE='$CREATE' WRITE_NAME=$(printf '%q' "$WRITE_NAME") bash -s" <<'REMOTE'
+            "PHP='$PHP_BIN' OFFICE='${{ secrets.DEPLOY_PATH }}' DO_ERP='$DO_ERP' DO_SEO='$DO_SEO' DO_PICTURES='$DO_PICTURES' DO_MAIL='$DO_MAIL' DO_CRON='$DO_CRON' MAIL_TEST_USER=$(printf '%q' "$MAIL_TEST_USER") CREATE='$CREATE' WRITE_NAME=$(printf '%q' "$WRITE_NAME") bash -s" <<'REMOTE'
           set -uo pipefail
 
           # The folder of the site whose .env says it lives at this address.
@@ -141,6 +156,30 @@ jobs:
             (cd "$OFFICE" && PSKEY="$PSKEY" $PHP artisan tinker --execute='App\Models\Setting::write(App\Office\Website\PageShot::KEY, getenv("PSKEY"));' >/dev/null 2>&1) || { echo "Could not save the key in the office."; exit 1; }
             unset PSKEY
             echo "Website pictures are on in the office."
+          fi
+
+          if [ "$DO_MAIL" = "true" ]; then
+            ERP=$(find_site 'erp.wanaan-bh.com') || { echo "ERP folder not found on this server account."; exit 1; }
+            grep -qE '^MAIL_HOST=' "$ERP/.env" || { echo "The ERP has no email settings."; exit 1; }
+            cp "$OFFICE/.env" "$OFFICE/.env.before-mail"
+            # The office keeps everything but its MAIL_ lines; those come from the ERP. Nothing is printed.
+            { grep -vE '^MAIL_' "$OFFICE/.env"; grep -E '^MAIL_(MAILER|SCHEME|HOST|PORT|USERNAME|PASSWORD|ENCRYPTION|FROM_ADDRESS)=' "$ERP/.env"; echo 'MAIL_FROM_NAME="Wanaan Office"'; } > "$OFFICE/.env.new"
+            mv "$OFFICE/.env.new" "$OFFICE/.env"
+            (cd "$OFFICE" && $PHP artisan config:cache >/dev/null 2>&1) || { echo "Config cache failed; the old settings are in .env.before-mail."; exit 1; }
+            echo "Email settings copied from the ERP to the office."
+            if [ -n "$MAIL_TEST_USER" ]; then
+              (cd "$OFFICE" && $PHP artisan office:mail-test "$MAIL_TEST_USER" 2>&1 | tail -1)
+            fi
+          fi
+
+          if [ "$DO_CRON" = "true" ]; then
+            LINE="* * * * * cd $OFFICE && $PHP artisan schedule:run >> /dev/null 2>&1"
+            if crontab -l 2>/dev/null | grep -qF "cd $OFFICE && $PHP artisan schedule:run"; then
+              echo "The office timer is already in cron."
+            else
+              (crontab -l 2>/dev/null; echo "$LINE") | crontab - && echo "Office timer added to cron." || { echo "Could not change cron here: add it in hPanel."; exit 1; }
+            fi
+            echo "Cron lines running schedule:run: $(crontab -l 2>/dev/null | grep -c schedule:run)"
           fi
 
           echo "Done."
