@@ -377,6 +377,16 @@ class WebsiteWork
                 $retried++;
             });
 
+        // Requests still "with the IT Manager" but nobody is working on them (his turn was cut off).
+        WebJob::where('status', 'new')->where('retries', '<', self::RETRIES)->where('updated_at', '<', now()->subMinutes(30))
+            ->orderBy('id')->get()
+            ->reject(fn (WebJob $job): bool => AgentRun::where('channel', $job->channel())->whereIn('status', [AgentRun::WAITING, AgentRun::WORKING])->exists())
+            ->each(function (WebJob $job) use (&$retried): void {
+                $job->update(['retries' => $job->retries + 1]);
+                $this->toIt($job, 'Automatic: this request is still open and nobody is working on it. Do it, refuse it with a reason, or say what blocks you.');
+                $retried++;
+            });
+
         return $retried;
     }
 

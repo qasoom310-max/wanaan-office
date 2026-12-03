@@ -142,6 +142,13 @@ class OfficeModelTest extends TestCase
         $this->assertSame('new', $job->status);
         $this->assertSame(1, $job->retries);
         $this->assertTrue(AgentRun::where('agent', 'it')->where('channel', 'web:'.$job->id)->exists());
+
+        // A request left "with the IT Manager" with nobody working on it is woken too.
+        $idle = WebJob::create(['agent' => 'mkt', 'title' => 'Hotel transfers page', 'details' => 'x', 'status' => 'new']);
+        $idle->forceFill(['updated_at' => now()->subHour()])->saveQuietly();
+        $this->app->terminate();
+        $this->assertSame(1, app(WebsiteWork::class)->retryStopped());
+        $this->assertSame(1, $idle->fresh()->retries);
     }
 
     public function test_each_person_lands_on_their_own_page_and_only_the_boss_answers_the_managers(): void
