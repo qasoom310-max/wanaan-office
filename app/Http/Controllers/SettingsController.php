@@ -23,8 +23,11 @@ class SettingsController extends Controller
     public function edit(AgentModel $model, ErpClient $erp, SeoClient $seo, Spending $spending, Team $team, WordPressClient $wp): View
     {
         $key = Setting::read(Setting::ANTHROPIC_API_KEY);
+        // The command-line PHP the deploy uses on Hostinger first; the web server's own
+        // PHP can be a different program that cron cannot run.
+        $php = collect(['/opt/alt/php84/usr/bin/php', PHP_BINDIR.'/php', '/usr/bin/php'])->first(fn (string $bin): bool => is_executable($bin)) ?? 'php';
         // Kept so the health check can test the timer line it shows (never printed there).
-        Setting::write('cron_php', PHP_BINDIR.'/php');
+        Setting::write('cron_php', $php);
 
         return view('settings.edit', [
             'spending' => $spending,
@@ -40,7 +43,7 @@ class SettingsController extends Controller
             'picturesReady' => PageShot::ready(),
             'connected' => $model->isConfigured(),
             // The line for Hostinger's Cron Jobs: shown only here, to the owner (the path is private).
-            'cronLine' => 'cd '.base_path().' && '.PHP_BINDIR.'/php artisan office:tick >> storage/logs/tick.log 2>&1',
+            'cronLine' => 'cd '.base_path().' && '.$php.' artisan office:tick >> storage/logs/tick.log 2>&1',
             'lastTick' => Setting::read(Tick::LAST),
             // Only the last four characters are ever shown back.
             'keyEnding' => $key !== null ? substr($key, -4) : null,
