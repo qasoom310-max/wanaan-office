@@ -25,7 +25,7 @@ class MonthlyReports extends Command
 {
     public function handle(Team $team, Channels $channels): int
     {
-        $owner = User::where('is_owner', true)->orderBy('id')->first();
+        $owner = User::where('is_owner', true)->whereNull('disabled_at')->orderBy('id')->get()->first(fn (User $user): bool => $user->isBoss());
         if ($owner === null) {
             $this->error('There is no owner yet.');
 
@@ -35,8 +35,8 @@ class MonthlyReports extends Command
         $month = (string) ($this->option('month') ?: now()->subMonthNoOverflow()->format('Y-m'));
         $name = Carbon::createFromFormat('Y-m', $month)->format('F Y');
 
-        foreach (array_keys($team->all()) as $agent) {
-            if (! ($team->get($agent)['manager'] ?? false) || MonthlyReport::where('agent', $agent)->where('month', $month)->exists()) {
+        foreach ($team->managers() as $agent) {
+            if (MonthlyReport::where('agent', $agent)->where('month', $month)->exists()) {
                 continue;
             }
 

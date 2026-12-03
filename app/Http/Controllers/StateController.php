@@ -6,7 +6,9 @@ use App\Models\AgentRun;
 use App\Models\Message;
 use App\Models\MessageFile;
 use App\Models\MessageRead;
+use App\Models\Question;
 use App\Office\Channels;
+use App\Office\Spending;
 use App\Office\Team;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,7 +26,7 @@ class StateController extends Controller
 
         $messages = [];
         foreach ($after as $channel => $lastId) {
-            if (! is_string($channel) || ! $channels->isValid($channel)) {
+            if (! is_string($channel) || ! $channels->canRead($channel, $user)) {
                 continue;
             }
             $messages[$channel] = Message::with(['user', 'files'])->visibleIn($channel, $user)
@@ -38,6 +40,8 @@ class StateController extends Controller
         // Only runs this person may see: the shared chat's, and their own private ones.
         $runs = AgentRun::whereIn('status', [AgentRun::WAITING, AgentRun::WORKING])
             ->where(fn ($query) => $query->whereNull('owner_id')->orWhere('owner_id', $user->id))
+            // What happens in the managers room is the boss's only.
+            ->when(! $user->isBoss(), fn ($query) => $query->where('channel', '!=', Message::MANAGERS))
             ->orderBy('id')->get()
             ->map(fn (AgentRun $run): array => [
                 'id' => $run->id,
@@ -60,8 +64,8 @@ class StateController extends Controller
         // The 3D office also shows each agent's spending and the questions it is waiting on.
         if ($request->boolean('scene')) {
             $payload['scene'] = [
-                'spending' => array_map(fn (float $cost): float => round($cost, 2), app(\App\Office\Spending::class)->byAgentThisMonth()),
-                'questions' => \App\Models\Question::whereNull('answered_at')->get()->countBy('agent')->all(),
+                'spending' => array_map(fn (float $cost): float => round($cost, 2), app(Spending::class)->byAgentThisMonth()),
+                'questions' => Question::whereNull('answered_at')->get()->countBy('agent')->all(),
                 'hour' => (int) now('Asia/Bahrain')->format('G'),
             ];
         }
@@ -91,7 +95,8 @@ class StateController extends Controller
     {
         return [
             'id' => $message->id,
-            'mine' => ! $message->isFromAgent(),
+            // The office's own automatic messages (routines) are not "from you".
+            'mine' => ! $message->isFromAgent() && $message->user_id !== null,
             'author' => $message->isFromAgent() ? $team->label($message->agent) : ($message->user_id === null ? 'Office (automatic)' : ($message->user?->name ?? 'Someone')),
             'body' => $message->body,
             'at' => $message->created_at->toIso8601String(),

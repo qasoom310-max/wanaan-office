@@ -219,7 +219,7 @@ class WebsiteWorkTest extends TestCase
         $this->model->useTools = [];
 
         $owner = User::factory()->owner()->create();
-        $this->actingAs($owner)->get(route('website'))->assertOk()->assertSee('Needs you');
+        $this->actingAs($owner)->get(route('website'))->assertOk()->assertSee('Needs the owner');
         $this->actingAs(User::factory()->create())->post(route('website.overrule', $job), ['note' => 'Do it'])->assertForbidden();
         $this->actingAs($owner)->post(route('website.overrule', $job), ['note' => 'Add the button, small, under the banner.']);
         $this->assertSame('Add the button, small, under the banner.', $job->fresh()->owner_note);

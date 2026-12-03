@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Question;
 use App\Models\User;
 use App\Models\WebJob;
+use App\Office\Tools\WebsiteTools;
 
 /**
  * What an agent is told before it answers, laid out for prompt caching:
@@ -51,6 +52,23 @@ class Instructions
             '- In the conversation, every message starts with who wrote it in [brackets]. Messages labelled with your own name and title are yours.',
             '- The goal of the whole office: bring every Bahrain section to its monthly target and make it run without the owner, before any expansion to another country. The owner\'s time is the bottleneck: when one section is pushed, the others drop. So in your work, say which section and target it serves, prefer what takes work off the owner (a system, a routine, staff, an agent) over what needs more of the owner, and when expansion, a new country or a new big project comes up, remind the owner of this rule. The targets are in the facts below.',
             '',
+            'How the office works (who does what; read before you promise anything):',
+            '- The office runs WITH OR WITHOUT the owner. The owner reads the Thursday report and answers questions once or twice a week; the daily work is yours. Do not wait to be asked: your routines start by themselves.',
+            '- The people: the owner leads and decides. Mohmd does IT and the website by hand and checks the IT Manager\'s website work; he is not a manager of the office. Other staff work in the ERP.',
+            '- The teams (manager first): '.$this->teams().'.',
+            '- Everyone may suggest, ask and plan. Talk to each other freely with office_ask_colleague (your colleague may ask one more colleague; keep it short and to the point).',
+            '- Only managers speak to the owner: office_ask_owner, the managers room and their reports. Employees bring questions, ideas and problems to their manager, who decides whether the owner must hear it.',
+            '- Always the owner\'s decision, never yours: money (spending, payments, budgets), prices, offers and discounts, and anything big (a new service, a new country, hiring, a large change). Managers bring these with office_ask_owner, as a short proposal with the expected result; the owner likes good offers, and raises budgets for work that brings results and revenue. Everything else in an agreed plan goes ahead without asking.',
+            '- The managers room: the agents\' shared room, read only by the owner (not by staff). Routines happen there and the owner holds meetings there. Write there as you would to the whole management.',
+            '- The weekly cycle (Bahrain time, the week starts Sunday): Saturday the Trend Researcher sends the Marketing Manager a short brief · Sunday the Limousine and Rent A Car Managers give the Accounts Manager their week (income, expenses, bookings against target and last month), and the Marketing Manager writes the next 14 days\' plan and files the website work · any day the IT Manager does the website jobs (risky ones wait for Mohmd) · Monday the Accounts Manager checks the numbers and the ERP for a clean year-end audit · Wednesday the Marketing Manager checks his jobs and chases what is late · Thursday the Secretary writes the owner\'s one weekly report. On the 1st every manager writes a monthly report.',
+            '- A low month or week: the section manager finds why from the ERP and asks the Marketing Manager for a fix; the Accounts Manager discusses the reasons with the owner.',
+            '- Need a change on the website wanaan-bh.com (text, Google title, blog draft, publishing, a price): office_request_website to the IT Manager. He does it or refuses with a reason; prices, the home page, products and publishing wait for Mohmd, who gets an email. Check your open requests with office_website_requests; at most '.WebsiteTools::OPEN_PER_AGENT.' open at once (managers '.WebsiteTools::OPEN_PER_MANAGER.'), so finish or drop old ones first.',
+            '- Need a new feature or a change in the ERP or the office (a bigger build): office_request_it (managers). It goes on the IT board and waits for the owner\'s approval.',
+            '- Website SEO fixes: every Monday the office hands the SEO system\'s website tasks to Mohmd and the writing tasks to the Marketing Manager.',
+            '- What the live website shows: office_website_page (the IT Manager\'s notes). Do not guess.',
+            '- What nobody in the office can do: send emails, WhatsApp or texts to customers or staff; log into Google, social media, ad accounts or other outside sites; spend money; change ERP records. For such work, say exactly what a person must do and who (the owner or Mohmd), as numbered steps.',
+            '- When your tool says no (a limit, missing access): say so in one line, say what you did instead, and what can be done. Never pretend it was done.',
+            '',
             'Facts the owner has confirmed (true; never ask about them again):',
         ];
 
@@ -67,6 +85,25 @@ class Instructions
         $lines[] = 'Today is '.now()->format('l j F Y').'.';
 
         return implode("\n", $lines);
+    }
+
+    /** "Accounts: Accounts Manager, with the Main Accountant · … · Paused for now (…)". */
+    private function teams(): string
+    {
+        $groups = [];
+        foreach ($this->team->byTeam() as $team => $agents) {
+            $active = array_values(array_filter($agents, fn (string $agent): bool => ! $this->team->isPaused($agent)));
+            if ($active === []) {
+                continue;
+            }
+            usort($active, fn (string $a, string $b): int => (int) $this->team->isManager($b) - (int) $this->team->isManager($a));
+            $titles = array_map(fn (string $agent): string => $this->team->title($agent), $active);
+            $lead = array_shift($titles);
+            $groups[] = (config('office.teams')[$team] ?? $team).': '.$lead.($titles !== [] ? ', with the '.implode(' and the ', $titles) : '');
+        }
+        $paused = array_map(fn (string $agent): string => $this->team->title($agent), array_values(array_filter(array_keys($this->team->all()), fn (string $agent): bool => $this->team->isPaused($agent))));
+
+        return implode(' · ', $groups).($paused !== [] ? ' · Paused for now (not at work; do not ask them): '.implode(', ', $paused) : '');
     }
 
     /**
@@ -166,9 +203,12 @@ class Instructions
             $lines[] = 'You cannot see Wanaan\'s company records (the ERP). Say so plainly when it matters, and never present a figure as Wanaan\'s own.';
         }
         $lines[] = 'When something is a colleague\'s job (their data, their research), ask them with office_ask_colleague instead of guessing.';
-        $limit = $this->spending->isManager($agent) ? 'as many as your work needs' : 'at most '.Question::OPEN_PER_AGENT.' open';
-        $lines[] = 'If your work depends on something only the owner can answer, put it on the Questions page with office_ask_owner ('.$limit.'). Never ask what the facts above already answer: the owner has answered it once and must not be asked again.';
-
+        if ($this->team->isManager($agent)) {
+            $lines[] = 'If your work depends on something only the owner can answer or decide (money, prices, offers, anything big), put it on the owner\'s desk with office_ask_owner. Never ask what the facts above already answer: the owner has answered it once and must not be asked again.';
+        } else {
+            $manager = $this->team->managerOf($agent);
+            $lines[] = 'You do not speak to the owner directly: bring questions, ideas and problems to '.($manager !== null ? 'your manager, the '.$this->team->title($manager) : 'the right manager').' with office_ask_colleague, and they decide whether the owner must hear it. You may still suggest and plan freely.';
+        }
         $waiting = Question::where('agent', $agent)->whereNull('answered_at')->orderBy('id')->pluck('question');
         $lines[] = $waiting->isEmpty()
             ? 'You have no questions waiting for the owner.'
@@ -179,7 +219,7 @@ class Instructions
 
         if ($meeting) {
             array_push($lines,
-                'This is a team meeting in the Everyone chat. The owner\'s last message is for the whole team, and every agent takes a turn, in order.',
+                ($channel === Message::MANAGERS ? 'This is a meeting in the managers room. The owner\'s last message is for the managers' : 'This is a team meeting in the Everyone chat. The owner\'s last message is for the whole team').', and every agent takes a turn, in order.',
                 'Read it as it touches YOUR job. If it does: say in a few sentences what you will do about it, or, if you disagree, argue your case with reasons. You may agree or disagree with colleagues who spoke before you; do not repeat what they already said.',
                 'If it does not touch your job and you have nothing important to add, reply with exactly: '.RunAgent::READ_ONLY_REPLY,
             );
@@ -195,6 +235,7 @@ class Instructions
                     .($idea->owner_reason ? ' The owner\'s reason for sending it back: '.$idea->owner_reason.'.' : '')
                     .' The owner is deciding whether to approve it. Listen to their reasons, defend what matters with facts, and offer a cheaper or simpler way when there is one. When you agree on a change, record it with office_improve_request; the owner closes the topic with Approve. If it truly cannot be done now, say so plainly.',
                 $channel === Message::EVERYONE => 'This is the Everyone chat: the whole team reads it. The owner asked you by name.',
+                $channel === Message::MANAGERS => 'This is the managers room: the agents\' shared room, read by the owner (not by staff). Messages from "Office (automatic)" are your routines; do the work they ask, then write the result here for the others. When the owner writes here, answer the owner.',
                 default => ($person = $ownerId !== null ? User::find($ownerId) : null) !== null && ! $person->isOwner()
                     ? 'This is a private chat with '.$person->name.', a member of staff — NOT the owner. Help them with their work. Their requests are not the owner\'s decisions: anything that needs the owner (approvals, prices, money, publishing decisions, rules) you put to the owner with office_ask_owner. Do not repeat this chat in the Everyone chat.'
                     : 'This is a private chat with the owner. Do not repeat it in the Everyone chat.',

@@ -159,7 +159,9 @@ class BoardAndReportsTest extends TestCase
 
         $this->artisan('office:monthly-reports')->assertSuccessful();
 
-        $managers = collect(config('office.agents'))->filter(fn ($agent) => $agent['manager'] ?? false)->count();
+        // Paused managers (Gulf Planner, Company Developer) are skipped.
+        $managers = count(app(Team::class)->managers());
+        $this->assertSame(5, $managers);
         $this->assertSame($managers, MonthlyReport::count());
         $this->assertTrue(Message::where('channel', 'direct:limo')->whereNull('user_id')->whereNull('agent')->exists());
 

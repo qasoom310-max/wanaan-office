@@ -20,8 +20,9 @@ use Throwable;
  *    owner or staff) are emailed at once. When nobody is marked, the owners are.
  * 2. Still waiting after a day: the owners who are not approvers are emailed. Otherwise
  *    they get no email about single changes.
- * 3. Thursday evening: the owner gets the week: what the approvers did, how long
- *    they took, what still waits, and what the IT Manager did.
+ * 3. Thursday evening: the approvers (Mohmd) get the IT Manager's week: every change
+ *    that went live, with its before and after pictures, and what still waits. The
+ *    owner's own week (same numbers) is folded into the Secretary's Thursday report.
  */
 class WebsiteMail
 {
@@ -102,7 +103,7 @@ class WebsiteMail
         return $sent ? $count : 0;
     }
 
-    /** Thursday evening, once: the week on the website, to the owner. */
+    /** Thursday evening, once: the IT Manager's week on the website, to the approvers (Mohmd). */
     public function weekly(?Carbon $now = null): bool
     {
         $local = ($now ?? now())->copy()->timezone(self::TZ);
@@ -114,8 +115,31 @@ class WebsiteMail
         if ($report === null) {
             return false; // nothing happened and nothing waits: no email
         }
+        $to = $this->approvers();
+        $to = $to->isEmpty() ? $this->owners() : $to;
+        $live = $this->liveThisWeek($local);
+        $items = [...$live->map(fn (WebChange $c): string => $this->describe($c)
+            .($c->decided_by === null ? ' · made live by the IT Manager himself' : '')
+            .($c->before_shot ? "\nBefore: ".route('website.shot', [$c, 'before']) : '')
+            .($c->after_shot ? "\nAfter: ".route('website.shot', [$c, 'after']) : ''))->all(), ...$report['items']];
 
-        return $this->send($this->owners(), new OfficeMail('Website this week: '.$report['headline'], $report['lines'], $report['items'], 'Open Website work', route('website')));
+        return $this->send($to, new OfficeMail(
+            'Website this week: '.$live->count().' '.($live->count() === 1 ? 'change' : 'changes').' live, '.$report['headline'],
+            [...$report['lines'], 'Every change that went live this week, with its pictures. Open a picture to check the page; put back anything that is wrong on Website work.'],
+            $items, 'Open Website work', route('website'),
+        ));
+    }
+
+    /**
+     * Changes that went live in the 7 days up to now.
+     *
+     * @return Collection<int, WebChange>
+     */
+    public function liveThisWeek(Carbon $now): Collection
+    {
+        $now = $now->copy()->timezone(config('app.timezone'));
+
+        return WebChange::with('job')->where('status', 'applied')->whereBetween('applied_at', [$now->copy()->subDays(7), $now])->orderBy('applied_at')->get();
     }
 
     /**

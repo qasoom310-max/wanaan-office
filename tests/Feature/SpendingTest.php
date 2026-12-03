@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Office\AgentModel;
 use App\Office\Spending;
+use App\Office\Team;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Fakes\FakeAgentModel;
 use Tests\TestCase;
@@ -115,7 +116,7 @@ class SpendingTest extends TestCase
 
         $this->assertSame(0, $this->model->calls);
         $this->assertSame(['sec'], Message::whereNotNull('agent')->pluck('agent')->all());
-        $this->assertSame(count(config('office.agents')), MessageRead::count());
+        $this->assertSame(count(app(Team::class)->active()), MessageRead::count());
     }
 
     public function test_under_budget_agents_work_and_their_cost_is_recorded(): void
@@ -129,16 +130,16 @@ class SpendingTest extends TestCase
         $this->assertGreaterThan(0, app(Spending::class)->thisMonth());
     }
 
-    public function test_only_the_owner_sets_the_budget_and_the_office_shows_it(): void
+    public function test_only_the_owner_sets_the_budget_and_my_desk_shows_it(): void
     {
         $owner = User::factory()->owner()->create();
         $this->actingAs(User::factory()->create())->put(route('settings.budget'), ['budget' => 1000])->assertForbidden();
 
-        $this->actingAs($owner)->get(route('office'))->assertSee('No monthly budget set');
+        $this->actingAs($owner)->get(route('desk'))->assertSee('No monthly budget set');
         $this->actingAs($owner)->put(route('settings.budget'), ['budget' => 0])->assertSessionHasErrors('budget');
         $this->actingAs($owner)->put(route('settings.budget'), ['budget' => 40])->assertSessionHasNoErrors();
 
         $this->assertSame(40.0, app(Spending::class)->budget());
-        $this->actingAs($owner)->get(route('office'))->assertSee('$40.00 left this month');
+        $this->actingAs($owner)->get(route('desk'))->assertSee('$40.00 left.');
     }
 }

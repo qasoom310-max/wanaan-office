@@ -90,7 +90,7 @@ class WebsiteEmailsTest extends TestCase
         Mail::assertSent(OfficeMail::class, fn (OfficeMail $m): bool => $m->hasTo('owner@example.test'));
     }
 
-    public function test_thursday_evening_the_owner_gets_mohmds_week_once(): void
+    public function test_thursday_evening_mohmd_gets_the_it_week_with_pictures_once(): void
     {
         $this->travelTo(Carbon::parse('2026-12-09 10:00', 'Asia/Bahrain'));
         $quick = $this->waiting(now()->subHours(2));
@@ -98,6 +98,7 @@ class WebsiteEmailsTest extends TestCase
         $slow = $this->waiting(now()->subHours(30));
         $slow->update(['status' => 'rejected', 'decided_by' => $this->mohmd->id, 'decided_at' => now()]);
         $this->waiting(now()->subHours(40));
+        $quick->update(['applied_at' => now(), 'before_shot' => 'web-shots/1-before.jpg', 'after_shot' => 'web-shots/1-after.jpg']);
         $mail = app(WebsiteMail::class);
 
         $this->assertFalse($mail->weekly(Carbon::parse('2026-12-09 18:00', 'Asia/Bahrain'))); // Wednesday
@@ -106,11 +107,14 @@ class WebsiteEmailsTest extends TestCase
         $this->assertFalse($mail->weekly(Carbon::parse('2026-12-10 18:00', 'Asia/Bahrain')));
 
         Mail::assertSent(OfficeMail::class, 1);
-        Mail::assertSent(OfficeMail::class, function (OfficeMail $m): bool {
+        Mail::assertSent(OfficeMail::class, function (OfficeMail $m) use ($quick): bool {
             $text = implode("\n", $m->items);
 
-            return $m->hasTo('owner@example.test') && ! $m->hasTo('mohmd@example.test')
-                && $m->title === 'Website this week: changes have waited over a day'
+            // The owner's week goes into the Secretary's Thursday report instead.
+            return $m->hasTo('mohmd@example.test') && ! $m->hasTo('owner@example.test')
+                && $m->title === 'Website this week: 1 change live, changes have waited over a day'
+                && str_contains($text, 'Before: '.route('website.shot', [$quick, 'before']))
+                && str_contains($text, 'After: '.route('website.shot', [$quick, 'after']))
                 && str_contains($text, 'Mohmd: approved 1, not approved 1, put back 0.')
                 && str_contains($text, 'decided within a day: 50%')
                 && str_contains($text, 'Still waiting now: 1');

@@ -16,7 +16,7 @@
 
     <div class="list">
         @foreach ($pages as $page)
-            <div class="row {{ $page->status === 'planned' || $page->status === 'changes' ? 'wait' : ($page->status === 'live' ? 'done' : '') }}">
+            <div id="page-{{ $page->id }}" class="row {{ $page->status === 'planned' || $page->status === 'changes' ? 'wait' : ($page->status === 'live' ? 'done' : '') }}">
                 <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between">
                     <b>{{ $page->title }} @if($page->path)<span class="muted" style="font-weight:400">{{ $page->path }}</span>@endif</b>
                     <span class="chip {{ in_array($page->status, ['planned', 'changes'], true) ? 'w' : '' }}">{{ $page->statusName() }}</span>

@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\MessageRead;
 use App\Models\User;
 use App\Office\AgentModel;
+use App\Office\Team;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use LogicException;
 use Tests\Fakes\FakeAgentModel;
@@ -74,7 +75,9 @@ class ChatTest extends TestCase
 
         $this->send($owner, 'everyone', 'From Sunday we accept cash only.');
 
-        $agents = array_keys(config('office.agents'));
+        // Paused agents sit meetings out.
+        $agents = app(Team::class)->active();
+        $this->assertNotContains('txt', $agents);
         $this->assertSame(count($agents), AgentRun::where('meeting', true)->where('status', AgentRun::DONE)->count());
         $this->assertSame(count($agents), MessageRead::count());
         $this->assertSame(['acc', 'rent'], Message::whereNotNull('agent')->orderBy('id')->pluck('agent')->all());
@@ -98,7 +101,7 @@ class ChatTest extends TestCase
         $this->assertCount(1, array_unique($this->model->systems), 'The shared rules are word for word the same for every agent.');
         $raw = $this->model->rawMessages;
         $this->assertSame('system', end($raw)['role']);
-        $this->assertStringContainsString('You are Company Developer', end($raw)['content']);
+        $this->assertStringContainsString('You are Trend Researcher', end($raw)['content']);
         $this->assertStringContainsString('Your AI spending this month', end($raw)['content']);
         $beforeOwn = $raw[count($raw) - 2];
         $this->assertSame(['type' => 'ephemeral'], $beforeOwn['content'][0]['cacheControl']);
@@ -126,7 +129,7 @@ class ChatTest extends TestCase
         $this->send($owner, 'everyone', 'Team, read this.');
 
         $this->assertSame(['sec'], Message::whereNotNull('agent')->pluck('agent')->all());
-        $this->assertSame(count(config('office.agents')), MessageRead::count());
+        $this->assertSame(count(app(Team::class)->active()), MessageRead::count());
     }
 
     public function test_every_agent_can_be_spoken_to_directly(): void

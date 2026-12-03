@@ -50,25 +50,25 @@ class WebsitePlanTest extends TestCase
         $this->assertStringContainsString('"To confirm"', $team->get('it')['brief']);
     }
 
-    public function test_the_it_manager_asks_the_gulf_planner_who_researches_and_answers_in_the_chat(): void
+    public function test_the_it_manager_asks_the_trend_researcher_who_researches_and_answers_in_the_chat(): void
     {
         $owner = User::factory()->owner()->create();
         $model = new FakeAgentModel;
-        $model->answerWith = fn (string $instructions): string => str_contains($instructions, 'You are Gulf Planner')
+        $model->answerWith = fn (string $instructions): string => str_contains($instructions, 'You are Trend Researcher')
             ? 'Saudi Arabia: VAT 15% (zatca.gov.sa).'
             : 'Planned.';
-        $model->useTools = [['office_ask_colleague', ['colleague' => 'pln', 'question' => 'What is VAT on limousine rides in Saudi Arabia?']]];
+        $model->useTools = [['office_ask_colleague', ['colleague' => 'res', 'question' => 'What is VAT on limousine rides in Saudi Arabia?']]];
         $this->app->instance(AgentModel::class, $model);
 
         $this->actingAs($owner)->postJson(route('office.chat'), ['channel' => 'direct:it', 'body' => 'Plan the booking page.'])->assertOk();
 
         $this->assertSame('Saudi Arabia: VAT 15% (zatca.gov.sa).', $model->toolResults['office_ask_colleague']);
-        $this->assertTrue($model->lastLimits['web_search'] ?? false, 'The planner searched the web.');
-        $answer = Message::where('agent', 'pln')->sole();
+        $this->assertTrue($model->lastLimits['web_search'] ?? false, 'The researcher searched the web.');
+        $answer = Message::where('agent', 'res')->sole();
         $this->assertSame('direct:it', $answer->channel);
         $this->assertSame($owner->id, $answer->owner_id);
         $this->assertStringContainsString('> **IT Manager asked**', $answer->body);
-        $this->assertSame(1, AgentRun::where('agent', 'pln')->where('status', 'done')->count());
+        $this->assertSame(1, AgentRun::where('agent', 'res')->where('status', 'done')->count());
     }
 
     public function test_the_it_manager_adds_and_changes_pages_and_a_changed_approved_page_needs_approval_again(): void

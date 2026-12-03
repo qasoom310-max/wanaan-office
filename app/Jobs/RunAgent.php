@@ -95,7 +95,7 @@ class RunAgent implements ShouldQueue
             if ($team->searchesWeb($run->agent)) {
                 $limits['web_search'] = true;
             }
-            // Every agent may also ask a colleague (who answers alone: no chains).
+            // Every agent may also ask a colleague (who may ask one more: see ColleagueTool).
             $tools = [...$team->toolsFor($run->agent, $run->channel, $run->owner_id), app(ColleagueTool::class)->for($run->agent, $run->channel, $run->owner_id)];
             $reply = $model->reply($system, $conversation, $tools, function (string $label) use ($run, &$step, &$total): void {
                 // Each tool the agent uses is a real step on its desk.

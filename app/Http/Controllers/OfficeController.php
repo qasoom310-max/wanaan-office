@@ -50,9 +50,10 @@ class OfficeController extends Controller
     }
 
     /** The 3D office: the same live data as the desks, as a room. */
-    public function scene(Team $team): View
+    public function scene(Request $request, Team $team): View
     {
-        $agents = collect(array_keys($team->all()))->map(fn (string $agent): array => [
+        // Paused agents are not in the room.
+        $agents = collect($team->active())->map(fn (string $agent): array => [
             'key' => $agent,
             'name' => $team->displayName($agent),
             'title' => $team->title($agent),
@@ -66,7 +67,7 @@ class OfficeController extends Controller
                 'agents' => $agents,
                 'teams' => config('office.teams'),
                 'stateUrl' => route('office.state'),
-                'questionsUrl' => route('questions'),
+                'questionsUrl' => $request->user()->isBoss() ? route('desk').'#questions' : route('office'),
             ],
         ]);
     }
@@ -75,7 +76,7 @@ class OfficeController extends Controller
     public function history(Request $request, Team $team, Channels $channels): JsonResponse
     {
         $channel = (string) $request->query('channel');
-        abort_unless($channels->isValid($channel), 404);
+        abort_unless($channels->canRead($channel, $request->user()), 404);
 
         $working = AgentRun::where('channel', $channel)
             ->where(fn ($query) => Message::isPrivate($channel) ? $query->where('owner_id', $request->user()->id) : $query->whereNull('owner_id'))

@@ -3,10 +3,10 @@
 @php
     $asker = fn ($job) => $job->agent && $team->exists($job->agent) ? $team->label($job->agent) : ($job->user?->name ?? 'Someone');
     $titles = [
-        'owner' => 'Needs you',
-        'refused' => 'Refused by the IT Manager: waiting for the one who asked',
-        'new' => 'With the IT Manager',
-        'waiting' => 'Done except changes waiting for a check',
+        'owner' => 'Needs the owner',
+        'refused' => 'Refused, back with the asker',
+        'new' => 'With the IT Manager now',
+        'waiting' => 'Waiting for a check',
         'done' => 'Finished',
     ];
     $describe = function ($change) {
@@ -25,7 +25,14 @@
 @endphp
 
 @section('content')
-    <p class="muted" style="margin:0;max-width:75ch">Work on {{ $site ?: 'the website' }} that the team asks the IT Manager for. He does it, or refuses it with a reason so the one who asked can change it. Texts, Google titles and blog drafts go live at once; the home page, products, prices and publishing wait for a check here. Every change can be put back.</p>
+    @php $waitingCount = $waiting->count(); @endphp
+    <div class="desk-h">
+        <div>
+            <h1>{{ auth()->user()->isBoss() ? 'Website' : 'My approvals' }}</h1>
+            <p class="muted lead">Work on {{ $site ?: 'the website' }} that the team asks the IT Manager for. He does it, or refuses it with a reason so the one who asked can change it. Texts, Google titles and blog drafts go live at once; the home page, products, prices and publishing wait for a check here. Every change can be put back.</p>
+        </div>
+        <p class="desk-status {{ $waitingCount ? 'busy' : '' }}" role="status">@if($waitingCount)<b>{{ $waitingCount }} {{ \Illuminate\Support\Str::plural('change', $waitingCount) }}</b> waiting for a check @else Nothing waits for a check. @endif</p>
+    </div>
 
     @unless ($connected)
         <div class="flash" role="status">The website is not connected yet, so the IT Manager cannot change it. @can('owner')Connect it in <a href="{{ route('settings') }}#website">Settings</a>.@endcan</div>
@@ -58,14 +65,6 @@
         </div>
     @endif
 
-    <form class="panel" method="POST" action="{{ route('website.store') }}" style="max-width:720px;margin-top:16px">
-        @csrf
-        <b>Ask the IT Manager for website work</b>
-        <input class="field" name="title" placeholder="In a short line, e.g. Fix the airport price text on the Limousine page" required maxlength="200" value="{{ old('title') }}">
-        <textarea class="field" name="details" rows="3" placeholder="Exactly what to change, and why" required maxlength="4000">{{ old('details') }}</textarea>
-        <input class="field" name="page" type="url" placeholder="The page address (optional)" maxlength="500" value="{{ old('page') }}">
-        <button class="btn" type="submit">Send to the IT Manager</button>
-    </form>
 
     @foreach ($sections as $key => $jobs)
         @if ($jobs->isNotEmpty())
@@ -151,4 +150,15 @@
             </div>
         @endif
     @endforeach
+
+    <details class="ask-web" @if($errors->has('title') || $errors->has('details')) open @endif>
+        <summary class="btn ghost">Ask the IT Manager for website work</summary>
+        <form class="panel" method="POST" action="{{ route('website.store') }}" style="max-width:720px">
+            @csrf
+            <input class="field" name="title" placeholder="In a short line, e.g. Fix the airport price text on the Limousine page" required maxlength="200" value="{{ old('title') }}">
+            <textarea class="field" name="details" rows="3" placeholder="Exactly what to change, and why" required maxlength="4000">{{ old('details') }}</textarea>
+            <input class="field" name="page" type="url" placeholder="The page address (optional)" maxlength="500" value="{{ old('page') }}">
+            <button class="btn" type="submit">Send to the IT Manager</button>
+        </form>
+    </details>
 @endsection

@@ -357,6 +357,29 @@ class WebsiteWork
         $job->update(['status' => 'owner', 'it_reason' => 'The IT Manager stopped without finishing. He said: '.mb_substr(trim($said), 0, 600)]);
     }
 
+    /** Times a stopped request is handed back to the IT Manager before a person must look. */
+    public const RETRIES = 2;
+
+    /**
+     * Requests the IT Manager stopped in the middle of (a cut connection, a timeout) go
+     * back to him by themselves, a few times, instead of waiting on the owner's desk.
+     * Returns how many were handed back.
+     */
+    public function retryStopped(): int
+    {
+        $retried = 0;
+        WebJob::where('status', 'owner')->where('it_reason', 'like', 'The IT Manager stopped without finishing%')
+            ->where('retries', '<', self::RETRIES)->where('updated_at', '<', now()->subMinutes(15))
+            ->orderBy('id')->get()
+            ->each(function (WebJob $job) use (&$retried): void {
+                $job->update(['status' => 'new', 'it_reason' => null, 'retries' => $job->retries + 1]);
+                $this->toIt($job, 'Automatic: you stopped before finishing this request. Carry on from where you stopped: do it, refuse it with a reason, or say what blocks you.');
+                $retried++;
+            });
+
+        return $retried;
+    }
+
     /** The people who may approve or put back website changes: the owner and those the owner chose. */
     public static function mayApprove(User $user): bool
     {

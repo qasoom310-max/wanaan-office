@@ -3,6 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Jobs\RunAgent;
+use App\Models\Setting;
+use App\Office\Routines;
+use App\Office\Website\WebsiteWork;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -11,16 +14,18 @@ use Illuminate\Support\Facades\Cache;
 /**
  * The office's catch-up beat, for when the server has no cron: every step works by
  * "the time has passed and it was not done yet", so running it every few minutes, at
- * any minute, is safe. (Monthly reports and the Monday SEO week need the real cron.)
+ * any minute, is safe. It runs the routines too (the weekly cycle and the monthly
+ * reports); the Monday SEO week has its own GitHub timer.
  */
 #[Signature('office:tick')]
-#[Description('Close stuck agent turns, start waiting ones, and send the website emails')]
+#[Description('Close stuck agent turns, start waiting ones, send the website emails and run the routines')]
 class Tick extends Command
 {
     public function handle(): int
     {
         // One beat at a time: a resumed agent turn may take minutes.
-        $lock = Cache::lock('office:tick', 1200);
+        // Routines may take several agent turns in a row: the lock outlasts them.
+        $lock = Cache::lock('office:tick', 3600);
         if (! $lock->get()) {
             $this->line('The previous beat is still running.');
 
@@ -39,9 +44,26 @@ class Tick extends Command
         // Emails first, so a long resumed turn never holds them up.
         $this->call('office:website-emails');
         $this->line("Stuck turns closed: {$closed}");
+        $retried = app(WebsiteWork::class)->retryStopped();
+        $this->line("Website requests handed back to the IT Manager: {$retried}");
         $resumed = RunAgent::resumeUnclaimed();
         $this->line("Waiting turns started: {$resumed}");
+        $ran = app(Routines::class)->runDue();
+        $this->line('Routines run: '.($ran === [] ? 'none' : implode(', ', $ran)));
+        $this->monthlyReports();
 
         return self::SUCCESS;
+    }
+
+    /** From the 1st (08:00 Bahrain), once a month: every manager's report on last month. */
+    private function monthlyReports(): void
+    {
+        $local = now(Routines::TZ);
+        $month = $local->copy()->subMonthNoOverflow()->format('Y-m');
+        if (($local->day === 1 && $local->hour < 8) || Setting::read('routine:monthly-reports') === $month) {
+            return;
+        }
+        Setting::write('routine:monthly-reports', $month);
+        $this->call('office:monthly-reports', ['--month' => $month]);
     }
 }

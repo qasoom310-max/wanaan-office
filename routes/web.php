@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\DeskController;
 use App\Http\Controllers\FactController;
 use App\Http\Controllers\IdeaController;
 use App\Http\Controllers\NameController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\UpdateController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WebsiteController;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Office\Website\WebsiteWork;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -24,7 +26,12 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
-    Route::redirect('/', '/office');
+    // Each person starts where their work is: the owner at My desk, Mohmd at his approvals.
+    Route::get('/', fn () => redirect()->route(match (true) {
+        request()->user()->isBoss() => 'desk',
+        WebsiteWork::mayApprove(request()->user()) => 'website',
+        default => 'office',
+    }))->name('home');
     Route::post('logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
@@ -37,9 +44,8 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::get('office/files/{file}', [ChatController::class, 'file'])->name('office.file');
 
     Route::get('facts', [FactController::class, 'index'])->name('facts');
-    Route::get('questions', [QuestionController::class, 'index'])->name('questions');
-    Route::get('it', [IdeaController::class, 'index'])->name('ideas');
-    Route::get('website-plan', [PlanController::class, 'index'])->name('plan');
+    Route::view('library', 'library.index')->middleware('can:owner')->name('library');
+    Route::get('desk', [DeskController::class, 'show'])->middleware('can:boss')->name('desk');
     Route::get('website', [WebsiteController::class, 'index'])->name('website');
     Route::post('website', [WebsiteController::class, 'store'])->middleware('throttle:20,1')->name('website.store');
     Route::post('website/{job}/reply', [WebsiteController::class, 'reply'])->middleware('throttle:30,1')->name('website.reply');
@@ -49,9 +55,6 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::post('website/changes/{change}/reject', [WebsiteController::class, 'reject'])->name('website.reject');
     Route::post('website/changes/{change}/undo', [WebsiteController::class, 'undo'])->name('website.undo');
     Route::get('website/changes/{change}/picture/{which}', [WebsiteController::class, 'shot'])->whereIn('which', ['before', 'after'])->name('website.shot');
-    Route::get('reports', [ReportController::class, 'index'])->name('reports');
-    Route::get('reports/{report}', [ReportController::class, 'show'])->name('reports.show');
-    Route::get('reports/{report}/download', [ReportController::class, 'download'])->name('reports.download');
 
     Route::get('updates', [UpdateController::class, 'index'])->name('updates');
     Route::get('updates/{key}', [UpdateController::class, 'show'])->where('key', '\d{4}-\d{2}-\d{2}-[a-z0-9-]+')->name('updates.show');
@@ -59,13 +62,25 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         ->where(['key' => '\d{4}-\d{2}-\d{2}-[a-z0-9-]+', 'file' => '[a-z0-9][a-z0-9-]*\.(png|jpg|jpeg|webp)'])
         ->name('updates.image');
 
-    Route::middleware('can:owner')->group(function () {
-        Route::post('office/names', [NameController::class, 'store'])->name('names.store');
-        Route::post('facts', [FactController::class, 'store'])->name('facts.store');
+    // The owner's decisions: only the boss answers the managers and approves (owner, 2026-12-03).
+    Route::middleware('can:boss')->group(function () {
         Route::post('questions/{question}/answer', [QuestionController::class, 'answer'])->name('questions.answer');
         Route::post('it/{idea}', [IdeaController::class, 'decide'])->name('ideas.decide');
         Route::post('it/{idea}/reconsider', [IdeaController::class, 'reconsider'])->name('ideas.reconsider');
         Route::post('website-plan/{page}', [PlanController::class, 'decide'])->name('plan.decide');
+    });
+
+    Route::middleware('can:owner')->group(function () {
+        // Owners' reading (not staff): what the agents asked, the IT board, the website plan, the reports.
+        Route::get('questions', [QuestionController::class, 'index'])->name('questions');
+        Route::get('it', [IdeaController::class, 'index'])->name('ideas');
+        Route::get('website-plan', [PlanController::class, 'index'])->name('plan');
+        Route::get('reports', [ReportController::class, 'index'])->name('reports');
+        Route::get('reports/{report}', [ReportController::class, 'show'])->name('reports.show');
+        Route::get('reports/{report}/download', [ReportController::class, 'download'])->name('reports.download');
+        Route::put('settings/agents', [SettingsController::class, 'agents'])->name('settings.agents');
+        Route::post('office/names', [NameController::class, 'store'])->name('names.store');
+        Route::post('facts', [FactController::class, 'store'])->name('facts.store');
         Route::get('users', [UserController::class, 'index'])->name('users');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::post('users/{user}/password', [UserController::class, 'resetPassword'])->name('users.reset');

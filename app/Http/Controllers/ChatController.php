@@ -24,7 +24,11 @@ class ChatController extends Controller
     public function file(Request $request, MessageFile $file): StreamedResponse
     {
         $message = $file->message;
-        $allowed = $message->channel === Message::EVERYONE ? $message->owner_id === null : $message->owner_id === $request->user()->id;
+        $allowed = match ($message->channel) {
+            Message::EVERYONE => $message->owner_id === null,
+            Message::MANAGERS => $message->owner_id === null && $request->user()->isBoss(),
+            default => $message->owner_id === $request->user()->id,
+        };
         abort_unless($allowed, 404);
 
         return Storage::disk('local')->response($file->path, $file->name, [
@@ -44,7 +48,11 @@ class ChatController extends Controller
             'files.*' => ['file', 'mimes:'.MessageFile::ACCEPT, 'max:'.MessageFile::MAX_KB],
         ], ['files.*.mimes' => 'Pictures, PDF, Excel, CSV or text files only.', 'files.*.max' => 'Each file can be at most 10 MB.']);
 
-        abort_unless($channels->isValid($data['channel']), 404);
+        abort_unless($channels->canRead($data['channel'], $request->user()), 404);
+        // A paused agent's chat stays readable, but it does not answer until switched on.
+        if (str_starts_with($data['channel'], 'direct:')) {
+            abort_if($team->isPaused(substr($data['channel'], 7)), 422, 'This agent is paused. The owner can switch it on in Settings.');
+        }
         // Website requests are discussed on the Website work page.
         abort_if(Channels::webJobId($data['channel']) !== null, 404);
         if (($ideaId = Channels::ideaId($data['channel'])) !== null) {
@@ -78,11 +86,13 @@ class ChatController extends Controller
         }
 
         $answerer = $channels->answererFor($data['channel'], $body);
-        $meeting = $data['channel'] === Message::EVERYONE && $team->mentionedIn($body) === null;
+        $group = in_array($data['channel'], [Message::EVERYONE, Message::MANAGERS], true);
+        $meeting = $group && $team->mentionedIn($body) === null;
 
-        // A team meeting: every agent reads it and takes its turn, in team order, each
-        // seeing what the ones before it said. Otherwise one agent answers.
-        $agents = $meeting ? array_keys($team->all()) : [$answerer];
+        // A meeting: every agent at work (in the managers room, every manager) reads it
+        // and takes its turn, in team order, each seeing what the ones before it said.
+        // Paused agents sit it out. Otherwise one agent answers.
+        $agents = ! $meeting ? [$answerer] : ($data['channel'] === Message::MANAGERS ? $team->managers() : $team->active());
 
         foreach ($agents as $position => $agent) {
             $run = AgentRun::create([

@@ -1,0 +1,29 @@
+{
+    "area": "office",
+    "title": "A clearer office: your own desk, teams with their manager, and fewer menus",
+    "points": [
+        "The owner now has My desk, a page only the owner can open: the week's report, the managers' questions, what waits for approval, and the managers room.",
+        "Mohmd starts on My approvals: the website changes waiting for his check.",
+        "The menu is down to a few doors: My desk, Office, Website and Library. Settings and Users sit behind the gear icon.",
+        "On the Office page every team shows its manager first, with the people who report to them underneath.",
+        "Five agents that are not needed yet are paused. They keep their names and chats and can be switched on again in Settings."
+    ],
+    "details": [
+        "Before, the office had ten tabs in two rows, three different counters, and every page open to everyone. It was hard to see who works with whom and where things should arrive.",
+        "My desk puts everything that needs the owner in one place. The first line says what is waiting. Below it are the Thursday report, the questions from the managers with an answer box, one list of everything waiting for approval (IT builds, website page plans, website jobs), and the managers room. In that room the managers work on their routines, and the owner can hold a meeting: write without @Name and every manager answers in turn. Nobody else can open the page or the room, including Mohmd and the staff.",
+        "Mohmd's page shows the changes waiting for his check first, with their before and after pictures. The form to ask for new website work has moved to the bottom.",
+        "Facts, answered questions, monthly reports, the IT board, the website plan and the 3D office are now in the Library. Staff see only the Office page.",
+        "The Content Writer, Picture Maker, Video Maker, Gulf Planner and Company Developer are paused. They take no part in meetings, routines or questions and cost nothing. Their old chats can still be read."
+    ],
+    "guide": [
+        "Owner: after signing in you land on My desk. Answer a question with \"Save as fact\" and approve with \"Approve\".",
+        "To talk to all the managers at once, write in the managers room at the bottom of My desk.",
+        "Mohmd: after signing in you land on My approvals. Look at the pictures, then press \"Approve: make it live\" or say why not.",
+        "To switch an agent on or off, open the gear icon, then Settings, then \"Who is at work\"."
+    ],
+    "images": [
+        { "after": "desk-after.png", "caption": "My desk, with made-up data: the report, questions, an approval and the managers room." },
+        { "after": "office-after.png", "caption": "The Office page: each team with its manager first." },
+        { "after": "agents-after.png", "caption": "Settings: who is at work." }
+    ]
+}

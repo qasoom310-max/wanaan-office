@@ -277,3 +277,51 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 .top-icon[aria-current="page"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .top-icon .dot-new { position: absolute; top: 6px; inset-inline-end: 6px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--surface); }
 @media (max-width: 560px) { .brand small { display: none; } }
+
+/* ── The office model (2026-12-03): My desk, teams with their manager first, Library. ── */
+.lead { margin: 0; max-width: 72ch; }
+.row-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.row-h h2, .panel > h2 { font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.small { font-size: 12px; }
+.desk-h { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
+.desk-h h1 { font-weight: 600; font-size: 22px; letter-spacing: -0.01em; margin: 0 0 2px; }
+.desk-status { margin: 0; padding: 8px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 13px; }
+.desk-status.busy { background: var(--warn-soft); color: var(--warn); }
+.desk-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.desk-main, .desk-side { display: grid; gap: 16px; min-width: 0; }
+@media (max-width: 960px) { .desk-grid { grid-template-columns: 1fr; } }
+.report-body { overflow-wrap: anywhere; }
+.report-body > :first-child { margin-top: 0; }
+.report-body p, .report-body ul { margin: 0 0 8px; }
+.report-body ul { padding-inline-start: 18px; list-style: disc; }
+.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.side-link { display: block; color: inherit; text-decoration: none; font-size: 13px; padding: 4px 0; border-top: 1px solid var(--line); }
+.side-link:hover { color: var(--accent); }
+.spend-panel p { margin: 0; }
+.chat.room .msgs { max-height: 520px; }
+
+.office-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.org { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.org .desks { grid-template-columns: 1fr; gap: 6px; }
+.desk.lead { border-width: 1px; border-inline-start: 3px solid var(--accent); }
+.desk.member { margin-inline-start: 18px; min-height: 0; }
+.desk.member::before { content: ""; position: absolute; inset-block: -7px 50%; inset-inline-start: -1px; width: 0; }
+.chip.mgr { font-size: 10px; vertical-align: 2px; margin-inline-start: 4px; }
+.paused-line { margin: 0; font-size: 13px; }
+.room-link { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--accent); color: var(--fg); text-decoration: none; }
+.room-link:hover { background: var(--accent-soft); }
+
+.subtabs { display: flex; gap: 4px; }
+.subtabs a { padding: 4px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 500; font-size: 13px; }
+.subtabs a[aria-current="page"] { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+.switches { display: grid; gap: 4px; }
+.switch-row { display: flex; gap: 10px; align-items: center; padding: 4px 0; cursor: pointer; }
+.switch-row input { width: 16px; height: 16px; accent-color: var(--accent); }
+.library { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.lib-card { color: inherit; text-decoration: none; gap: 4px; transition: border-color .15s ease; }
+.lib-card:hover { border-color: var(--accent); }
+.ask-web { display: grid; gap: 10px; }
+.ask-web > summary { list-style: none; width: max-content; }
+.ask-web > summary::-webkit-details-marker { display: none; }
+.btn:active { transform: scale(.97); }
+.btn { transition: transform .12s ease-out; }

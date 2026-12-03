@@ -1,6 +1,7 @@
 @extends('layouts.app', ['title' => 'Users · Wanaan Office'])
 
 @section('content')
+    @include('settings._tabs')
     <form class="panel" method="POST" action="{{ route('users.store') }}" style="max-width:560px">
         @csrf
         <b>Add a person</b>

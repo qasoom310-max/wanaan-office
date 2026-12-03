@@ -15,10 +15,16 @@ use Throwable;
  * One agent asks another: the colleague answers with its own data and tools (the Gulf
  * Planner searches the web, the Limousine Manager reads the trips…), its answer is shown
  * in the same chat so the owner can follow it, and it comes back to the one who asked.
- * A colleague answers alone: it cannot pass the question on, so there are no chains.
+ *
+ * The agents talk freely (owner, 2026-12-03): a colleague may ask one more colleague in
+ * turn, never someone already in the chain, so a question goes at most MAX_DEPTH deep
+ * and can never loop. Paused agents are not asked.
  */
 class ColleagueTool
 {
+    /** How many hand-ons a question may take: A asks B, B asks C, C answers alone. */
+    public const MAX_DEPTH = 2;
+
     public function __construct(
         private Team $team,
         private Instructions $instructions,
@@ -26,9 +32,13 @@ class ColleagueTool
         private AgentModel $model,
     ) {}
 
-    public function for(string $asker, string $channel, ?int $ownerId): AgentTool
+    /**
+     * @param  list<string>  $chain  who already asked before the asker (empty for a normal turn)
+     */
+    public function for(string $asker, string $channel, ?int $ownerId, array $chain = []): AgentTool
     {
-        $colleagues = array_values(array_filter(array_keys($this->team->all()), fn (string $agent): bool => $agent !== $asker));
+        $busy = [...$chain, $asker];
+        $colleagues = array_values(array_filter($this->team->active(), fn (string $agent): bool => ! in_array($agent, $busy, true)));
         $list = implode('; ', array_map(fn (string $agent): string => $agent.' = '.$this->team->label($agent).' ('.$this->team->get($agent)['role'].')', $colleagues));
 
         return new AgentTool('office_ask_colleague', 'Ask a colleague for what is their job, and get their answer back. For research on the web, the Gulf or competitors ask the Gulf Planner (pln) or the Trend Researcher (res). Colleagues: '.$list.'. Ask one clear question; their answer is shown to the owner in this chat.',
@@ -37,13 +47,19 @@ class ColleagueTool
                 'question' => ['type' => 'string', 'description' => 'The question, complete enough to answer without this conversation.'],
             ], 'required' => ['colleague', 'question']],
             fn (array $in): string => 'Asking '.$this->team->displayName((string) ($in['colleague'] ?? '')),
-            fn (array $in): string => $this->ask($asker, (string) ($in['colleague'] ?? ''), trim((string) ($in['question'] ?? '')), $channel, $ownerId));
+            fn (array $in): string => $this->ask($asker, (string) ($in['colleague'] ?? ''), trim((string) ($in['question'] ?? '')), $channel, $ownerId, $chain));
     }
 
-    private function ask(string $asker, string $colleague, string $question, string $channel, ?int $ownerId): string
+    /**
+     * @param  list<string>  $chain
+     */
+    private function ask(string $asker, string $colleague, string $question, string $channel, ?int $ownerId, array $chain): string
     {
-        if (! $this->team->exists($colleague) || $colleague === $asker || $question === '') {
-            return 'Ask an existing colleague a clear question.';
+        if (! $this->team->exists($colleague) || in_array($colleague, [...$chain, $asker], true) || $question === '') {
+            return 'Ask an existing colleague (not someone already asking in this chain) a clear question.';
+        }
+        if ($this->team->isPaused($colleague)) {
+            return $this->team->displayName($colleague).' is paused for now. Ask someone else, or do it yourself.';
         }
         $budget = $this->spending->modeFor($colleague);
         if ($budget === Spending::STOPPED) {
@@ -58,7 +74,7 @@ class ColleagueTool
         ]);
 
         $own = $this->instructions->agent($colleague, $channel, false, $budget)
-            ."\nA colleague, ".$this->team->label($asker).', is asking you something for their work. Answer them directly and briefly, from facts and your own data and tools, naming your sources. Say plainly what you do not know. The owner reads this answer too: use the office answer layout (result first, short sections).';
+            ."\nA colleague, ".$this->team->label($asker).', is asking you something for their work. Answer them directly and briefly, from facts and your own data and tools, naming your sources.'.(count($chain) + 1 < self::MAX_DEPTH ? ' If part of it is another colleague\'s job, you may ask them once.' : '').' Say plainly what you do not know. The owner reads this answer too: use the office answer layout (result first, short sections).';
 
         try {
             $reply = $this->model->reply(
@@ -67,7 +83,10 @@ class ColleagueTool
                     ['role' => 'user', 'content' => [['type' => 'text', 'text' => '['.$this->team->label($asker).' asks you] '.$question]]],
                     ['role' => 'system', 'content' => $own],
                 ],
-                $this->team->toolsFor($colleague, $channel, $ownerId),
+                // One more hand-on is allowed while the chain is short enough.
+                count($chain) + 1 < self::MAX_DEPTH
+                    ? [...$this->team->toolsFor($colleague, $channel, $ownerId), $this->for($colleague, $channel, $ownerId, [...$chain, $asker])]
+                    : $this->team->toolsFor($colleague, $channel, $ownerId),
                 function (string $label) use ($run): void {
                     $run->moveTo($label, min($run->step_number + 1, 250), max($run->step_total, $run->step_number + 2));
                 },

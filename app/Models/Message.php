@@ -14,7 +14,7 @@ use LogicException;
  * the owner's rule is that chat history must never disappear.
  *
  * Channels: "secretary" and "direct:<agent>" are private to their owner;
- * "everyone" is shared by everyone signed in.
+ * "everyone" is shared by everyone signed in; "managers" is shared but read by the boss only.
  */
 #[Fillable(['channel', 'owner_id', 'user_id', 'agent', 'body'])]
 class Message extends Model
@@ -25,6 +25,13 @@ class Message extends Model
 
     public const SECRETARY = 'secretary';
 
+    /**
+     * The managers room: where the agents work together on their routines and the owner
+     * holds meetings. Shared (no owner_id), but only the boss may read it (see
+     * Channels::canRead).
+     */
+    public const MANAGERS = 'managers';
+
     protected static function booted(): void
     {
         static::updating(fn (): never => throw new LogicException('Chat messages are never changed.'));
@@ -34,7 +41,7 @@ class Message extends Model
     public static function isPrivate(string $channel): bool
     {
         // A website request's discussion is shared: everyone who sees the request reads it.
-        return $channel !== self::EVERYONE && ! str_starts_with($channel, 'web:');
+        return $channel !== self::EVERYONE && $channel !== self::MANAGERS && ! str_starts_with($channel, 'web:');
     }
 
     /**

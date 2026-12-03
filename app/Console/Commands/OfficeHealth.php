@@ -4,9 +4,12 @@ namespace App\Console\Commands;
 
 use App\Models\AgentRun;
 use App\Models\Message;
+use App\Models\Setting;
 use App\Models\User;
+use App\Models\WebJob;
 use App\Office\AgentModel;
 use App\Office\Spending;
+use App\Office\Team;
 use App\Office\Website\PageShot;
 use App\Office\Website\WordPressClient;
 use Illuminate\Console\Attributes\Signature;
@@ -26,6 +29,12 @@ class OfficeHealth extends Command
         $wp = app(WordPressClient::class);
         $this->line('Website: '.($wp->isConnected() ? 'connected' : 'NOT connected').', pictures: '.(PageShot::ready() ? 'on' : 'off').', people marked to approve website changes: '.User::where('approves_website', true)->count());
         $this->line('Email: mailer '.config('mail.default').', server '.(config('mail.mailers.smtp.host') ?: '—').', from '.(config('mail.from.address') ?: '—').', approvers with an email: '.User::where('approves_website', true)->whereNotNull('email')->count().', owners with an email: '.User::where('is_owner', true)->whereNotNull('email')->count());
+        $owners = User::where('is_owner', true)->whereNull('disabled_at')->orderBy('id')->get();
+        $this->line('Owners active: '.$owners->count().', of them the boss (My desk, managers room): '.$owners->filter(fn (User $u): bool => $u->isBoss())->count().', the first owner is the boss: '.(($owners->first()?->isBoss() ?? false) ? 'yes' : 'NO'));
+        $team = app(Team::class);
+        $this->line('Agents at work: '.count($team->active()).' (managers: '.implode(', ', $team->managers()).'), paused: '.implode(', ', array_values(array_diff(array_keys($team->all()), $team->active()))));
+        $this->line('Routines last run: '.collect(array_keys((array) config('office.routines')))->map(fn (string $k): string => $k.'='.(Setting::read('routine:'.$k) ?? '—'))->implode(', ').', monthly reports for '.(Setting::read('routine:monthly-reports') ?? '—'));
+        $this->line('Website requests open: '.json_encode(WebJob::whereNotIn('status', ['done', 'dropped'])->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')));
         $this->line('Messages: '.Message::count().' (from agents: '.Message::whereNotNull('agent')->count().'), last at '.(Message::max('created_at') ?? '—'));
         $this->line('Turns by status: '.json_encode(AgentRun::query()->selectRaw('status, count(*) n')->groupBy('status')->pluck('n', 'status')));
         $this->line('Last 15 turns:');

@@ -14,6 +14,7 @@ use App\Office\Website\WebsiteProblem;
 use App\Office\Website\WordPressClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class SettingsController extends Controller
@@ -82,6 +83,21 @@ class SettingsController extends Controller
         Setting::write(PageShot::KEY, $data['pagespeed_key']);
 
         return back()->with('status', 'Picture key saved. The IT Manager now takes a picture of the page before and after each change.');
+    }
+
+    /**
+     * Which agents are at work. A paused agent keeps its name, chats and reports; it just
+     * takes no part until switched on again. The Secretary, the front desk, stays on.
+     */
+    public function agents(Request $request, Team $team): RedirectResponse
+    {
+        $data = $request->validate(['on' => ['nullable', 'array'], 'on.*' => ['string', Rule::in(array_keys($team->all()))]]);
+        $on = $data['on'] ?? [];
+        foreach (array_keys($team->all()) as $agent) {
+            $team->switchAgent($agent, in_array($agent, $on, true) || $agent === 'sec');
+        }
+
+        return back()->with('status', 'Saved. '.count($team->active()).' agents at work.');
     }
 
     /** The monthly AI budget: once it is used up, agents stop calling the AI. */

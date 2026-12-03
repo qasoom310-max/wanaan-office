@@ -75,7 +75,7 @@ class ConnectionsTest extends TestCase
 
         $owner = User::factory()->owner()->create();
         $this->model->useTools = [['seo_projects', []]];
-        $this->actingAs($owner)->postJson(route('office.chat'), ['channel' => 'direct:txt', 'body' => 'Plan this week\'s posts.'])->assertOk();
+        $this->actingAs($owner)->postJson(route('office.chat'), ['channel' => 'direct:res', 'body' => 'Plan this week\'s posts.'])->assertOk();
 
         $this->assertSame(['Opening the SEO system: projects'], $this->model->steps);
         $this->assertStringContainsString('Wanaan Rental Car', $this->model->toolResults['seo_projects']);
@@ -167,6 +167,9 @@ class ConnectionsTest extends TestCase
         $this->assertFalse($team->searchesWeb('acc'));
 
         $owner = User::factory()->owner()->create();
+        // Paused until the owner switches it on: then it answers.
+        $this->actingAs($owner)->postJson(route('office.chat'), ['channel' => 'direct:pln', 'body' => 'Hello?'])->assertStatus(422);
+        $team->switchAgent('pln', true);
         $this->actingAs($owner)->postJson(route('office.chat'), ['channel' => 'direct:pln', 'body' => 'Which Gulf country next?'])->assertOk();
         $this->assertTrue($this->model->lastLimits['web_search'] ?? false);
         $this->assertStringContainsString('You can search the web', $this->model->lastInstructions);
@@ -209,19 +212,25 @@ class ConnectionsTest extends TestCase
 
         $own = app(Instructions::class)->agent('fin', 'direct:fin');
         $this->assertStringContainsString('What is the Bahrain Cab arrangement?', $own);
-        $this->assertStringContainsString('as many as your work needs', $own);
+        $this->assertStringContainsString('office_ask_owner', $own);
     }
 
-    public function test_any_agent_can_ask_the_owner_but_only_three_at_a_time(): void
+    public function test_only_managers_ask_the_owner_and_employees_go_to_their_manager(): void
     {
-        $ask = collect(app(Team::class)->toolsFor('txt'))->firstWhere('name', 'office_ask_owner');
-
-        foreach (['Which clients?', 'Which tone?', 'Which days?'] as $question) {
-            $this->assertSame('Added to the owner\'s Questions page.', ($ask->run)(['question' => $question, 'why' => 'Posts.']));
+        $team = app(Team::class);
+        foreach (['acc', 'res', 'sec'] as $employee) {
+            $this->assertNotContains('office_ask_owner', $this->toolNames($employee), $employee);
         }
-        $this->assertStringContainsString('already on the Questions page', ($ask->run)(['question' => 'Which tone?', 'why' => 'x']));
-        $this->assertStringContainsString('Not added', ($ask->run)(['question' => 'A fourth?', 'why' => 'x']));
-        $this->assertSame(3, Question::where('agent', 'txt')->count());
+        foreach (['fin', 'limo', 'rent', 'it', 'mkt'] as $manager) {
+            $this->assertContains('office_ask_owner', $this->toolNames($manager), $manager);
+        }
+        $this->assertSame('fin', $team->managerOf('acc'));
+        $this->assertSame('mkt', $team->managerOf('res'));
+        $this->assertStringContainsString('your manager, the Marketing Manager', app(Instructions::class)->agent('res', 'direct:res'));
+
+        $ask = collect($team->toolsFor('mkt'))->firstWhere('name', 'office_ask_owner');
+        $this->assertSame('Added to the owner\'s Questions page.', ($ask->run)(['question' => 'May we offer 10% off airport trips in January?', 'why' => 'Offer.']));
+        $this->assertStringContainsString('already on the Questions page', ($ask->run)(['question' => 'May we offer 10% off airport trips in January?', 'why' => 'x']));
     }
 
     public function test_an_it_request_the_owner_already_decided_is_never_filed_again(): void

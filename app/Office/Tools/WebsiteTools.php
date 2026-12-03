@@ -22,6 +22,9 @@ class WebsiteTools
     /** Open requests one agent may have at once. */
     public const OPEN_PER_AGENT = 5;
 
+    /** Managers plan two weeks of website work at once (the Marketing Manager), so they get more. */
+    public const OPEN_PER_MANAGER = 10;
+
     /** The most text one page read returns, so a long page does not flood the answer. */
     private const READ_LIMIT = 30000;
 
@@ -322,8 +325,9 @@ class WebsiteTools
                     if ($title === '' || $details === '') {
                         return 'Not asked: give a title and the details.';
                     }
-                    if (WebJob::where('agent', $agent)->whereIn('status', ['new', 'refused', 'owner', 'waiting'])->count() >= self::OPEN_PER_AGENT) {
-                        return 'Not asked: you already have '.self::OPEN_PER_AGENT.' website requests open. Wait for them first (office_website_requests).';
+                    $open = config("office.agents.{$agent}.manager") ? self::OPEN_PER_MANAGER : self::OPEN_PER_AGENT;
+                    if (WebJob::where('agent', $agent)->whereIn('status', ['new', 'refused', 'owner', 'waiting'])->count() >= $open) {
+                        return 'Not asked: you already have '.$open.' website requests open. Wait for them first (office_website_requests).';
                     }
                     if (WebJob::where('agent', $agent)->where('title', $title)->whereIn('status', ['new', 'refused', 'owner', 'waiting'])->exists()) {
                         return 'Not asked: you already have this request open.';

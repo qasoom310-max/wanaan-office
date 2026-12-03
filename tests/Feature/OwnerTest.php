@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AgentName;
+use App\Models\AgentRun;
 use App\Models\Fact;
 use App\Models\Idea;
 use App\Models\Question;
@@ -111,9 +112,9 @@ class OwnerTest extends TestCase
     {
         $owner = User::factory()->owner()->create();
         Question::create(['agent' => 'fin', 'question' => 'Trust Services?', 'why' => 'Books.']);
-        \App\Models\AgentRun::create(['agent' => 'pln', 'channel' => 'everyone', 'status' => 'working', 'step' => 'Answering IT Manager', 'heartbeat_at' => now(), 'input_tokens' => 100000]);
+        AgentRun::create(['agent' => 'pln', 'channel' => 'everyone', 'status' => 'working', 'step' => 'Answering IT Manager', 'heartbeat_at' => now(), 'input_tokens' => 100000]);
 
-        $this->actingAs($owner)->get(route('office.3d'))->assertOk()->assertSee('Company Developer');
+        $this->actingAs($owner)->get(route('office.3d'))->assertOk()->assertSee('Rent A Car Manager')->assertDontSee('Company Developer');
         $this->actingAs($owner)->getJson(route('office.state', ['scene' => 1]))
             ->assertOk()
             ->assertJsonPath('scene.questions.fin', 1)

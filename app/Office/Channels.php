@@ -4,6 +4,7 @@ namespace App\Office;
 
 use App\Models\Idea;
 use App\Models\Message;
+use App\Models\User;
 use App\Models\WebJob;
 
 /**
@@ -17,7 +18,7 @@ class Channels
 
     public function isValid(string $channel): bool
     {
-        if (in_array($channel, [Message::SECRETARY, Message::EVERYONE], true)) {
+        if (in_array($channel, [Message::SECRETARY, Message::EVERYONE, Message::MANAGERS], true)) {
             return true;
         }
 
@@ -30,6 +31,15 @@ class Channels
         }
 
         return str_starts_with($channel, 'direct:') && $this->team->exists(substr($channel, 7));
+    }
+
+    /**
+     * Whether a person may open this chat at all. The managers room is the boss's only;
+     * a paused agent's private chat stays readable (history is never lost).
+     */
+    public function canRead(string $channel, User $user): bool
+    {
+        return $this->isValid($channel) && ($channel !== Message::MANAGERS || $user->isBoss());
     }
 
     /** The website request a discussion is about ("web:<id>"), or null. */
@@ -71,6 +81,7 @@ class Channels
             self::ideaId($channel) !== null => Idea::find(self::ideaId($channel))?->agent ?? 'it',
             self::webJobId($channel) !== null => 'it',
             $channel === Message::EVERYONE => $this->team->mentionedIn($text) ?? 'sec',
+            $channel === Message::MANAGERS => $this->team->mentionedIn($text) ?? 'sec',
             default => 'sec',
         };
     }
@@ -82,6 +93,7 @@ class Channels
             self::ideaId($channel) !== null => 'IT request: '.(Idea::find(self::ideaId($channel))?->title ?? ''),
             self::webJobId($channel) !== null => 'Website request: '.(WebJob::find(self::webJobId($channel))?->title ?? ''),
             $channel === Message::EVERYONE => 'Everyone',
+            $channel === Message::MANAGERS => 'Managers room',
             default => $this->team->label('sec'),
         };
     }

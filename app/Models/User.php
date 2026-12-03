@@ -39,6 +39,21 @@ class User extends Authenticatable
         return (bool) $this->is_owner;
     }
 
+    /**
+     * The boss: an owner who is not the website checker (Qassim, not Mohmd). Only the
+     * boss has My desk and reads the managers room. When every owner is marked as a
+     * website approver, every owner counts, so the office is never left without one.
+     */
+    public function isBoss(): bool
+    {
+        if (! $this->isOwner() || $this->isDisabled()) {
+            return false;
+        }
+
+        return ! $this->approves_website
+            || ! self::where('is_owner', true)->whereNull('disabled_at')->where('approves_website', false)->exists();
+    }
+
     public function isDisabled(): bool
     {
         return $this->disabled_at !== null;

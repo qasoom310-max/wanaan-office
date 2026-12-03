@@ -21,7 +21,7 @@ if (dataEl) {
     };
 
     /** One entry per chat box on the page; a box's channel can change (the private one). */
-    const boxes = [...document.querySelectorAll('[data-channel]')].map((el) => ({
+    const boxes = [...document.querySelectorAll('section.chat[data-channel]')].map((el) => ({
         el,
         box: el.querySelector('[data-msgs]'),
         get channel() { return el.dataset.channel; },
@@ -33,7 +33,8 @@ if (dataEl) {
 
     function render(b) {
         const atEnd = b.box.scrollHeight - b.box.scrollTop - b.box.clientHeight < 40;
-        const priv = b.channel !== 'everyone';
+        // In a private chat it is clear who speaks; in the shared rooms every message is signed.
+        const priv = b.el.hasAttribute('data-private-chat');
         const receipt = (m) => {
             const names = !priv && m.mine ? (reads[m.id] || []) : [];
             return names.length ? `<span class="t" title="${esc(names.join(', '))}">Read by ${names.length} · ${esc(names.slice(0, 4).join(', '))}${names.length > 4 ? '…' : ''}</span>` : '';
@@ -77,7 +78,8 @@ if (dataEl) {
 
         const active = runs.filter((r) => !r.waiting);
         const waiting = runs.length - active.length;
-        document.getElementById('now').innerHTML = runs.length
+        const now = document.getElementById('now');
+        if (now) now.innerHTML = runs.length
             ? '<span class="now-l live">Right now</span>' + (waiting ? `<span class="now-i">${waiting} waiting for their turn</span>` : '')
                 + active.map((r) => `<span class="now-i ${r.stuck ? 'stuck' : ''}"><b>${esc(r.name)}</b> ${esc(r.step || 'Working')} <span class="bar"><span style="width:${Math.round((r.step_number / Math.max(r.step_total, 1)) * 100)}%"></span></span></span>`).join('')
             : '<span class="now-l">Right now</span><span>Nobody is working.</span>';

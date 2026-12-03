@@ -4,6 +4,7 @@ namespace App\Office;
 
 use App\Models\AgentName;
 use App\Models\Idea;
+use App\Models\Setting;
 use App\Models\WebJob;
 use App\Office\Erp\ErpClient;
 use App\Office\Seo\SeoClient;
@@ -35,6 +36,73 @@ class Team
     public function exists(string $agent): bool
     {
         return array_key_exists($agent, $this->all());
+    }
+
+    /** The Setting holding the owner's on/off switches: {"txt": true, ...}. */
+    public const SWITCHES = 'agent_switches';
+
+    /** @var array<string, bool>|null */
+    private ?array $switches = null;
+
+    /**
+     * Paused: the agent keeps its name and history but takes no part in meetings, is not
+     * asked by colleagues, gets no routines and cannot be chatted with, until the owner
+     * switches it on. The default comes from config ('paused'); the owner's switch wins.
+     */
+    public function isPaused(string $agent): bool
+    {
+        $this->switches ??= (array) (json_decode((string) Setting::read(self::SWITCHES), true) ?: []);
+
+        return array_key_exists($agent, $this->switches) ? ! $this->switches[$agent] : (bool) ($this->get($agent)['paused'] ?? false);
+    }
+
+    /** Switch an agent on (true) or pause it (false). */
+    public function switchAgent(string $agent, bool $on): void
+    {
+        $this->isPaused($agent);
+        $this->switches[$agent] = $on;
+        Setting::write(self::SWITCHES, (string) json_encode($this->switches));
+    }
+
+    /**
+     * The agents at work now, in config order.
+     *
+     * @return list<string>
+     */
+    public function active(): array
+    {
+        return array_values(array_filter(array_keys($this->all()), fn (string $agent): bool => ! $this->isPaused($agent)));
+    }
+
+    public function isManager(string $agent): bool
+    {
+        return (bool) ($this->get($agent)['manager'] ?? false);
+    }
+
+    /**
+     * Active managers: the only agents who speak to the owner.
+     *
+     * @return list<string>
+     */
+    public function managers(): array
+    {
+        return array_values(array_filter($this->active(), fn (string $agent): bool => $this->isManager($agent)));
+    }
+
+    /** The manager an employee reports to: the manager of its team, else the Secretary's boss (none). */
+    public function managerOf(string $agent): ?string
+    {
+        if ($this->isManager($agent)) {
+            return null;
+        }
+        $team = $this->get($agent)['team'];
+        foreach ($this->managers() as $manager) {
+            if ($this->get($manager)['team'] === $team) {
+                return $manager;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -155,8 +223,11 @@ class Team
                 $tools[] = $office->improveRequest($idea);
             }
         }
-        $tools[] = $office->askOwner($agent);
-        if (($this->get($agent)['manager'] ?? false) || $agent === 'it') {
+        // Only managers speak to the owner (owner, 2026-12-03); employees ask their manager.
+        if ($this->isManager($agent)) {
+            $tools[] = $office->askOwner($agent);
+        }
+        if ($this->isManager($agent) || $agent === 'it') {
             $tools[] = $office->requestIt($agent);
         }
         if ($this->get($agent)['manager'] ?? false) {
@@ -184,13 +255,13 @@ class Team
     }
 
     /**
-     * The agent a name or title points to, from an @mention in a message.
+     * The agent a name or title points to, from an @mention in a message (active agents only).
      */
     public function mentionedIn(string $text): ?string
     {
         $lower = mb_strtolower($text);
 
-        foreach (array_keys($this->all()) as $agent) {
+        foreach ($this->active() as $agent) {
             foreach (array_filter([$this->nameOf($agent), $this->title($agent)]) as $label) {
                 if (str_contains($lower, '@'.mb_strtolower($label))) {
                     return $agent;
@@ -204,5 +275,6 @@ class Team
     public function forgetNames(): void
     {
         $this->names = null;
+        $this->switches = null;
     }
 }
