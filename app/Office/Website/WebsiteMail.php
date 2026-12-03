@@ -16,10 +16,10 @@ use Throwable;
 /**
  * Website emails (owner, 2026-12-03):
  *
- * 1. A change starts waiting: the approvers (Mohmd) are emailed at once. When nobody
- *    but the owner approves, the owner is.
- * 2. Still waiting after a day: the owner is emailed. Otherwise the owner gets no
- *    email about single changes.
+ * 1. A change starts waiting: the approvers (Mohmd, marked "approves website changes",
+ *    owner or staff) are emailed at once. When nobody is marked, the owners are.
+ * 2. Still waiting after a day: the owners who are not approvers are emailed. Otherwise
+ *    they get no email about single changes.
  * 3. Thursday evening: the owner gets the week: what the approvers did, how long
  *    they took, what still waits, and what the IT Manager did.
  */
@@ -35,16 +35,19 @@ class WebsiteMail
 
     public const TZ = 'Asia/Bahrain';
 
-    /** @return Collection<int, User> */
+    /** The people marked "approves website changes", owner or staff: they do the checking. */
     public function approvers(): Collection
     {
-        return User::where('approves_website', true)->where('is_owner', false)->whereNull('disabled_at')->whereNotNull('email')->get();
+        return User::where('approves_website', true)->whereNull('disabled_at')->whereNotNull('email')->get();
     }
 
-    /** @return Collection<int, User> */
+    /** The owners who watch from above: owners not marked as approvers (all owners when nobody is). */
     public function owners(): Collection
     {
-        return User::where('is_owner', true)->whereNull('disabled_at')->whereNotNull('email')->get();
+        $owners = User::where('is_owner', true)->whereNull('disabled_at')->whereNotNull('email')->get();
+        $watching = $owners->where('approves_website', false)->values();
+
+        return $watching->isEmpty() ? $owners : $watching;
     }
 
     /** Every change that started waiting and nobody was told about yet: one email. */
@@ -144,9 +147,10 @@ class WebsiteMail
         foreach ($people as $person) {
             $mine = $decided->where('decided_by', $person->id);
             $put = $undone->where('undone_by', $person->id)->count();
-            $label = $person->isOwner() ? $person->name.' (you)' : $person->name;
+            $checker = (bool) $person->approves_website;
+            $label = $person->name;
             if ($mine->isEmpty() && $put === 0) {
-                if (! $person->isOwner()) {
+                if ($checker) {
                     $hadWork = $shownToApprove > 0 || $waiting->isNotEmpty();
                     $items[] = $label.($hadWork ? ': did not check any website change this week.' : ': nothing waited for a check this week.');
                     if ($hadWork) {
@@ -163,7 +167,7 @@ class WebsiteMail
             $trend = $was === null || $avg === null ? '' : ($avg < $was ? ' (faster than last week: '.$this->fmt($was).')' : ($avg > $was ? ' (slower than last week: '.$this->fmt($was).')' : ''));
             $items[] = "{$label}: approved ".$mine->where('status', '!=', 'rejected')->count().', not approved '.$mine->where('status', 'rejected')->count().', put back '.$put.'.'
                 .($mine->isNotEmpty() ? "\nAverage time to decide: ".$this->fmt((float) $avg).$trend.'; slowest: '.$this->fmt((float) $hours->max()).'; decided within a day: '.$inDay.'%.' : '');
-            if ($inDay < 100 && $mine->isNotEmpty() && ! $person->isOwner()) {
+            if ($inDay < 100 && $mine->isNotEmpty() && $checker) {
                 $slow[] = $person->name;
             }
         }

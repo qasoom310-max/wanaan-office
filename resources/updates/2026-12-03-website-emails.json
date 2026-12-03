@@ -12,6 +12,7 @@
         "Now the people who approve website changes (Mohmd) get one email as soon as changes start waiting: what will change, on which page, and why it waits, with a button to open Website work. Several changes prepared together come in one email.",
         "If a change is still waiting after 24 hours, the owner is emailed once about it, so he can approve it himself or remind Mohmd. If nobody but the owner approves, the owner gets the first email instead.",
         "On Thursday from 17:00 the owner gets the week on the website: for Mohmd, how many changes he approved, did not approve and put back, his average and slowest time to decide, the share decided within a day, and whether he was faster or slower than the week before. It also shows what still waits and how many requests the IT Manager finished, refused, and made live himself.",
+        "The people who check are the ones marked \"Approves website changes\" on the Users page; an owner can be marked too. Owners who are not marked get only the over-a-day emails and the Thursday report.",
         "Emails go to the address each person signs in with."
     ],
     "guide": [

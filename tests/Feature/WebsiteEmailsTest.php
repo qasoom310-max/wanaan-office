@@ -122,4 +122,20 @@ class WebsiteEmailsTest extends TestCase
         $this->assertFalse(app(WebsiteMail::class)->weekly(Carbon::parse('2026-12-10 17:05', 'Asia/Bahrain')));
         Mail::assertNothingSent();
     }
+
+    public function test_an_owner_marked_as_approver_gets_the_work_emails_and_the_other_owner_only_the_late_ones(): void
+    {
+        $this->mohmd->forceFill(['is_owner' => true])->save();
+        $this->waiting(now()->subHours(25));
+        $mail = app(WebsiteMail::class);
+
+        $mail->alertNew();
+        Mail::assertSent(OfficeMail::class, fn (OfficeMail $m): bool => $m->hasTo('mohmd@example.test') && ! $m->hasTo('owner@example.test'));
+
+        $this->assertSame(1, $mail->alertOwner());
+        Mail::assertSent(OfficeMail::class, fn (OfficeMail $m): bool => $m->hasTo('owner@example.test') && ! $m->hasTo('mohmd@example.test') && str_contains($m->title, 'Mohmd has not checked'));
+
+        // The Users page offers the switch on an owner's line too.
+        $this->actingAs($this->owner)->get(route('users'))->assertOk()->assertSee('Stop approving website changes');
+    }
 }
