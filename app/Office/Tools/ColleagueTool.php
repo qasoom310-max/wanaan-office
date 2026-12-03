@@ -58,7 +58,7 @@ class ColleagueTool
         ]);
 
         $own = $this->instructions->agent($colleague, $channel, false, $budget)
-            ."\nA colleague, ".$this->team->label($asker).', is asking you something for their work. Answer them directly and briefly, from facts and your own data and tools, naming your sources. Say plainly what you do not know. The owner reads this answer too: use the office's answer layout (result first, short sections).';
+            ."\nA colleague, ".$this->team->label($asker).', is asking you something for their work. Answer them directly and briefly, from facts and your own data and tools, naming your sources. Say plainly what you do not know. The owner reads this answer too: use the office answer layout (result first, short sections).';
 
         try {
             $reply = $this->model->reply(
