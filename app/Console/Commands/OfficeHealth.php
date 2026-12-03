@@ -32,7 +32,8 @@ class OfficeHealth extends Command
         $log = storage_path('logs/tick.log');
         $this->line('Timer log (last lines): '.(is_file($log) ? str_replace("\n", ' | ', trim(implode('', array_slice(file($log) ?: [], -4)))) : 'none'));
         $cronPhp = (string) Setting::read('cron_php');
-        $works = $cronPhp !== '' && is_executable($cronPhp) ? trim((string) shell_exec(escapeshellarg($cronPhp).' -r "echo PHP_VERSION, \' \', PHP_SAPI;" 2>&1')) : 'missing';
+        // shell_exec is switched off on this host: check the file, and whether it is this very PHP.
+        $works = $cronPhp !== '' && is_executable($cronPhp) ? 'found'.($cronPhp === PHP_BINARY ? ', same as this CLI' : ', not this CLI') : 'missing';
         $this->line('Timer line PHP (from Settings): '.($cronPhp === '' ? 'Settings not opened yet' : $works).'; this CLI: '.PHP_VERSION.' '.PHP_SAPI.'; app folder exists: '.(is_dir(base_path()) ? 'yes' : 'no'));
         $this->line('Timer last beat: '.(Setting::read(Tick::LAST) ?? 'never').' (now '.now()->toIso8601String().')');
         $owners = User::where('is_owner', true)->whereNull('disabled_at')->orderBy('id')->get();
