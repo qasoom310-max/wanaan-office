@@ -15,8 +15,19 @@ const inline = (t) => t
 export const markdown = (raw) => {
     const out = [];
     let list = null;
+    let quote = null; // lines starting with "> ": folded, first line as the title
     const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+    const closeQuote = () => {
+        if (quote) {
+            const [title, ...rest] = quote;
+            out.push(`<details class="md-q"><summary>${inline(title)}</summary>${rest.map((l) => `<p>${inline(l)}</p>`).join('')}</details>`);
+            quote = null;
+        }
+    };
     for (const line of esc(raw).split('\n')) {
+        const quoted = line.match(/^&gt;\s?(.*)$/);
+        if (quoted) { close(); (quote ??= []).push(quoted[1]); continue; }
+        closeQuote();
         const bullet = line.match(/^\s*[-•*]\s+(.*)$/);
         const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
         const heading = line.match(/^\s*#{1,4}\s+(.*)$/);
@@ -31,6 +42,7 @@ export const markdown = (raw) => {
         out.push(line.trim() === '' ? '<p class="md-gap"></p>' : `<p>${inline(line)}</p>`);
     }
     close();
+    closeQuote();
     return out.join('');
 };
 

@@ -67,7 +67,7 @@ class WebsitePlanTest extends TestCase
         $answer = Message::where('agent', 'pln')->sole();
         $this->assertSame('direct:it', $answer->channel);
         $this->assertSame($owner->id, $answer->owner_id);
-        $this->assertStringContainsString('Asked by IT Manager', $answer->body);
+        $this->assertStringContainsString('> **IT Manager asked**', $answer->body);
         $this->assertSame(1, AgentRun::where('agent', 'pln')->where('status', 'done')->count());
     }
 

@@ -162,6 +162,12 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 .m .body p { margin: 0; }
 .m .body .md-gap { height: 8px; }
 .m .body .md-h { font-weight: 700; margin-top: 4px; }
+.m .body .md-q { margin: 0 0 8px; padding: 6px 10px; border-inline-start: 3px solid var(--line); border-radius: 4px; background: color-mix(in srgb, var(--fg) 4%, transparent); font-size: 12px; color: var(--muted); }
+.m .body .md-q summary { cursor: pointer; list-style: none; }
+.m .body .md-q summary::-webkit-details-marker { display: none; }
+.m .body .md-q summary::after { content: " ▸ show the question"; font-weight: 400; }
+.m .body .md-q[open] summary::after { content: " ▾"; }
+.m .body .md-q p { margin: 4px 0 0; }
 .m .body ul, .m .body ol { margin: 4px 0; padding-inline-start: 20px; }
 .m .body li { margin: 2px 0; }
 .m .body code { font: 12.5px ui-monospace, monospace; background: color-mix(in srgb, var(--fg) 8%, transparent); padding: 1px 4px; border-radius: 4px; }

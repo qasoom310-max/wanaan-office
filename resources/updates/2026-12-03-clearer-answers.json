@@ -1,0 +1,21 @@
+{
+    "area": "agents",
+    "title": "The agents now answer in a clear, fixed layout",
+    "points": [
+        "Every answer starts with the result in one bold line: done, no, yes, or what was found.",
+        "Then only short sections: what was done, what you need to do, who it is waiting on, and a real risk if there is one.",
+        "No tool names, codes or long paragraphs, and about 12 lines at most.",
+        "When one agent asks another, the question is folded into one small line, so you read the answer first."
+    ],
+    "details": [
+        "Before, answers could start by repeating a long question, mix what was done with what was not, and use the office's internal names and codes. It was hard to see what had happened and what you had to do.",
+        "Now every agent follows the same layout. The first line tells you the result. Under it, short headings show what was done, the steps for you (numbered, only when there is something to do), what is waiting on whom, and a risk only when there is a real one. If a decision is yours, the answer ends with one clear question.",
+        "When an agent asks a colleague, the colleague's answer shows the question as a small folded line, \"Marketing Manager asked ▸ show the question\". Press it to read the full question.",
+        "Older messages keep their old look."
+    ],
+    "guide": [
+        "Read the bold first line of an answer: that is the result.",
+        "Look for \"What you need to do\": those are the only steps for you.",
+        "To see what one agent asked another, press \"show the question\" at the top of the answer."
+    ]
+}

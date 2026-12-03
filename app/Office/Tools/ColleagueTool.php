@@ -58,7 +58,7 @@ class ColleagueTool
         ]);
 
         $own = $this->instructions->agent($colleague, $channel, false, $budget)
-            ."\nA colleague, ".$this->team->label($asker).', is asking you something for their work. Answer them directly and briefly, from facts and your own data and tools, naming your sources. Say plainly what you do not know.';
+            ."\nA colleague, ".$this->team->label($asker).', is asking you something for their work. Answer them directly and briefly, from facts and your own data and tools, naming your sources. Say plainly what you do not know. The owner reads this answer too: use the office's answer layout (result first, short sections).';
 
         try {
             $reply = $this->model->reply(
@@ -95,7 +95,8 @@ class ColleagueTool
             'channel' => $channel,
             'owner_id' => $ownerId,
             'agent' => $colleague,
-            'body' => 'Asked by '.$this->team->displayName($asker).': '.$question."\n\n".$reply['text'],
+            // The question folds away ("> " lines), so the answer is what the owner reads first.
+            'body' => '> **'.$this->team->displayName($asker).' asked**'."\n".preg_replace('/^/m', '> ', trim($question))."\n\n".$reply['text'],
         ]);
 
         return $reply['text'];
