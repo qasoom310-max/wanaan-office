@@ -22,6 +22,7 @@
                     <span>
                         <b>{{ $user->name }}</b> <span class="muted">{{ $user->email }}</span>
                         · {{ $user->isOwner() ? 'Owner' : 'Staff' }}
+                        @if ($user->approves_website && ! $user->isOwner()) · approves website changes@endif
                         @if ($user->isDisabled()) · <b>turned off</b>@endif
                         @if ($user->must_change_password && ! $user->isDisabled()) · <span class="muted">has not chosen a password yet</span>@endif
                         @if ($user->is(auth()->user())) · <span class="muted">you</span>@endif
@@ -32,6 +33,11 @@
                                 <input type="hidden" name="role" value="{{ $user->isOwner() ? 'staff' : 'owner' }}">
                                 <button class="btn ghost sm" type="submit" onclick="return confirm('{{ $user->isOwner() ? 'Make '.e($user->name).' staff?' : 'Make '.e($user->name).' an owner? Owners can change everything.' }}')">{{ $user->isOwner() ? 'Make staff' : 'Make owner' }}</button>
                             </form>
+                            @unless ($user->isOwner())
+                                <form method="POST" action="{{ route('users.website', $user) }}">@csrf
+                                    <button class="btn ghost sm" type="submit">{{ $user->approves_website ? 'Stop approving website changes' : 'Approves website changes' }}</button>
+                                </form>
+                            @endunless
                             <form method="POST" action="{{ route('users.reset', $user) }}">@csrf
                                 <button class="btn ghost sm" type="submit" onclick="return confirm('Give {{ e($user->name) }} a new one-time password?')">New password</button>
                             </form>

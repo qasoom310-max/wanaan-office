@@ -9,13 +9,15 @@ use App\Office\Erp\ErpProblem;
 use App\Office\Seo\SeoClient;
 use App\Office\Spending;
 use App\Office\Team;
+use App\Office\Website\WebsiteProblem;
+use App\Office\Website\WordPressClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
-    public function edit(AgentModel $model, ErpClient $erp, SeoClient $seo, Spending $spending, Team $team): View
+    public function edit(AgentModel $model, ErpClient $erp, SeoClient $seo, Spending $spending, Team $team, WordPressClient $wp): View
     {
         $key = Setting::read(Setting::ANTHROPIC_API_KEY);
 
@@ -27,10 +29,45 @@ class SettingsController extends Controller
             'erpWorkspaces' => implode(', ', $erp->workspaceIds()),
             'seoConnected' => $seo->isConnected(),
             'seoUrl' => Setting::read(SeoClient::URL),
+            'wpConnected' => $wp->isConnected(),
+            'wpUrl' => $wp->siteUrl(),
+            'wpUser' => Setting::read(WordPressClient::USER),
             'connected' => $model->isConfigured(),
             // Only the last four characters are ever shown back.
             'keyEnding' => $key !== null ? substr($key, -4) : null,
         ]);
+    }
+
+    /**
+     * Connect the website: its address, and the user name and application password of
+     * the WordPress user made for the IT Manager. Checked against the site before saving.
+     */
+    public function website(Request $request, WordPressClient $wp): RedirectResponse
+    {
+        $data = $request->validate([
+            'wp_url' => ['required', 'url:https', 'max:200'],
+            'wp_user' => ['required', 'string', 'max:100'],
+            'wp_password' => ['required', 'string', 'max:200'],
+        ]);
+        $password = preg_replace('/\s+/', ' ', trim($data['wp_password']));
+
+        try {
+            $result = $wp->check($data['wp_url'], trim($data['wp_user']), (string) $password);
+        } catch (WebsiteProblem $problem) {
+            return back()->withErrors(['wp_password' => ucfirst($problem->getMessage()).'.'])->withInput($request->except('wp_password'));
+        }
+        $status = $result['status'];
+        if ((bool) data_get($status, 'can.manage_options')) {
+            return back()->withErrors(['wp_user' => 'That WordPress user is an administrator. Make a user just for the IT Manager with the Shop manager role (or Editor), so it cannot change plugins, users or settings.'])->withInput($request->except('wp_password'));
+        }
+
+        Setting::write(WordPressClient::URL, $result['url']);
+        Setting::write(WordPressClient::USER, trim($data['wp_user']));
+        Setting::write(WordPressClient::PASSWORD, (string) $password);
+
+        $missing = array_keys(array_filter(['Elementor' => ! data_get($status, 'has.elementor'), 'Rank Math' => ! data_get($status, 'has.rank_math'), 'editing pages' => ! data_get($status, 'can.edit_others_pages'), 'editing products' => ! data_get($status, 'can.edit_products')]));
+
+        return back()->with('status', 'Website connected as '.trim($data['wp_user']).'.'.($missing !== [] ? ' Not available: '.implode(', ', $missing).'.' : ''));
     }
 
     /** The monthly AI budget: once it is used up, agents stop calling the AI. */

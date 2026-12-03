@@ -45,6 +45,8 @@ class ChatController extends Controller
         ], ['files.*.mimes' => 'Pictures, PDF, Excel, CSV or text files only.', 'files.*.max' => 'Each file can be at most 10 MB.']);
 
         abort_unless($channels->isValid($data['channel']), 404);
+        // Website requests are discussed on the Website work page.
+        abort_if(Channels::webJobId($data['channel']) !== null, 404);
         if (($ideaId = Channels::ideaId($data['channel'])) !== null) {
             abort_unless($request->user()->can('owner'), 403);
             abort_unless(Idea::find($ideaId)?->isOpenForDiscussion(), 422, 'This request is already decided.');

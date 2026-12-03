@@ -11,6 +11,7 @@ use App\Office\Instructions;
 use App\Office\Spending;
 use App\Office\Team;
 use App\Office\Tools\ColleagueTool;
+use App\Office\Website\WebsiteWork;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -154,6 +155,7 @@ class RunAgent implements ShouldQueue
         ]);
 
         $this->run->update(['status' => AgentRun::DONE, 'step' => null, 'finished_at' => now()]);
+        app(WebsiteWork::class)->afterItRun($this->run, $text);
     }
 
     /**
@@ -205,5 +207,6 @@ class RunAgent implements ShouldQueue
         ]);
 
         $this->run->update(['status' => AgentRun::FAILED, 'error' => $reason, 'finished_at' => now()]);
+        app(WebsiteWork::class)->afterItRun($this->run, "I couldn't answer: {$reason}.");
     }
 }

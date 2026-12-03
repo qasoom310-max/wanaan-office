@@ -14,6 +14,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StateController;
 use App\Http\Controllers\UpdateController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WebsiteController;
 use App\Http\Middleware\EnsurePasswordChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,14 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::get('questions', [QuestionController::class, 'index'])->name('questions');
     Route::get('it', [IdeaController::class, 'index'])->name('ideas');
     Route::get('website-plan', [PlanController::class, 'index'])->name('plan');
+    Route::get('website', [WebsiteController::class, 'index'])->name('website');
+    Route::post('website', [WebsiteController::class, 'store'])->middleware('throttle:20,1')->name('website.store');
+    Route::post('website/{job}/reply', [WebsiteController::class, 'reply'])->middleware('throttle:30,1')->name('website.reply');
+    Route::post('website/{job}/change', [WebsiteController::class, 'change'])->name('website.change');
+    Route::post('website/{job}/drop', [WebsiteController::class, 'drop'])->name('website.drop');
+    Route::post('website/changes/{change}/approve', [WebsiteController::class, 'approve'])->name('website.approve');
+    Route::post('website/changes/{change}/reject', [WebsiteController::class, 'reject'])->name('website.reject');
+    Route::post('website/changes/{change}/undo', [WebsiteController::class, 'undo'])->name('website.undo');
     Route::get('reports', [ReportController::class, 'index'])->name('reports');
     Route::get('reports/{report}', [ReportController::class, 'show'])->name('reports.show');
     Route::get('reports/{report}/download', [ReportController::class, 'download'])->name('reports.download');
@@ -61,6 +70,10 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         Route::post('users/{user}/password', [UserController::class, 'resetPassword'])->name('users.reset');
         Route::post('users/{user}/role', [UserController::class, 'role'])->name('users.role');
         Route::post('users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
+        Route::post('users/{user}/website', [UserController::class, 'website'])->name('users.website');
+        Route::post('website/{job}/overrule', [WebsiteController::class, 'overrule'])->name('website.overrule');
+        Route::get('settings/website-plugin', [WebsiteController::class, 'plugin'])->name('website.plugin');
+        Route::put('settings/website', [SettingsController::class, 'website'])->name('settings.website');
         Route::get('settings', [SettingsController::class, 'edit'])->name('settings');
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::put('settings/budget', [SettingsController::class, 'budget'])->name('settings.budget');

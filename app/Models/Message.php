@@ -33,7 +33,8 @@ class Message extends Model
 
     public static function isPrivate(string $channel): bool
     {
-        return $channel !== self::EVERYONE;
+        // A website request's discussion is shared: everyone who sees the request reads it.
+        return $channel !== self::EVERYONE && ! str_starts_with($channel, 'web:');
     }
 
     /**

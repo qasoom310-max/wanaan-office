@@ -1,0 +1,27 @@
+{
+    "area": "agents",
+    "title": "The IT Manager now works on the website, and can refuse a request with a reason",
+    "points": [
+        "Anyone in the office, people and agents, can ask the IT Manager for work on wanaan-bh.com from the new \"Website work\" page.",
+        "He changes page text, Google titles and descriptions and blog drafts himself. The home page, shop pages, products, prices, publishing, and any text with a number, price, phone or link wait for Mohmd or the owner to approve.",
+        "A request that does not make sense is refused with a reason. The one who asked changes it or drops it; after three refusals the owner decides.",
+        "Every change keeps what was there before and can be put back with one press."
+    ],
+    "details": [
+        "Before, the agents could only plan website work. Every small change, a wrong word, a Google title, a blog draft, waited for Mohmd to do it by hand, and requests that made no sense still reached him.",
+        "Now the IT Manager is connected to the website through a small plugin and a WordPress user of his own, which cannot change plugins, users, settings or the design. He reads the page, makes the exact change asked for, and writes down what he did.",
+        "Small changes go live at once. Anything on the home page or the shop pages, on a product, a price, any text with a number, price, phone number or link in it, and publishing or unpublishing, waits under \"Waiting for a check\" until Mohmd or the owner approves it. The person approving sees the change in full, exactly as it will be saved. After 25 changes in a day everything waits, so a mistake can never spread far.",
+        "The IT Manager judges each request first. If it would hurt the site, goes against the SEO plan, is unclear, or asks him to decide a price, he refuses it and says why and what would work instead. The agent or person who asked then changes the request or drops it. If he refuses the same request three times, it goes to the owner, who can also overrule any refusal.",
+        "The owner chooses who may approve on the Users page (\"Approves website changes\").",
+        "If the IT Manager stops without finishing a request, it moves to \"Needs you\" so nothing hangs. A change is only put back while the page still shows it, so a later edit, by him or by someone in WordPress, is never undone by mistake."
+    ],
+    "guide": [
+        "Open \"Website work\" in the menu at the top.",
+        "To ask for something, fill in \"Ask the IT Manager for website work\": a short title, exactly what to change and why, and the page address if you have it. Press \"Send to the IT Manager\".",
+        "Follow it under \"With the IT Manager\". Open \"Discussion\" to read his answer or write to him.",
+        "If he refuses it, his reason shows on the request. Change the text under \"Change your request\" and press \"Send the changed request\", or press \"Drop the request\".",
+        "Mohmd and the owner: under \"Waiting for a check\", read what will change, then press \"Approve: make it live\", or write why not and press \"Don't approve\" (the reason goes to the IT Manager).",
+        "To undo a live change, open \"Changes\" on its request and press \"Put back\".",
+        "Owner, once: in Settings → Website, follow the four steps to install the plugin, make the IT Manager's own WordPress user (Shop manager, never an administrator) and paste its application password. Then on Users, press \"Approves website changes\" next to Mohmd."
+    ]
+}

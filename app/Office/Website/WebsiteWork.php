@@ -1,0 +1,305 @@
+<?php
+
+namespace App\Office\Website;
+
+use App\Jobs\RunAgent;
+use App\Models\AgentRun;
+use App\Models\Message;
+use App\Models\User;
+use App\Models\WebChange;
+use App\Models\WebJob;
+use App\Office\Channels;
+use App\Office\Team;
+
+/**
+ * The website work flow. The office, not the agent, decides what may go live by
+ * itself and what waits for a person (the owner's rule of 2026-12-03):
+ *
+ * - live: page text, Google titles and descriptions, new blog drafts;
+ * - waits for Mohmd or the owner: the home page and the shop pages, products, prices
+ *   (also prices, phone numbers and links written in page text), publishing or
+ *   unpublishing, and everything past the daily limit.
+ *
+ * Every change keeps what was there before, so a person can put it back.
+ */
+class WebsiteWork
+{
+    /** Changes that may go live by themselves in 24 hours; the rest wait. */
+    public const LIVE_PER_DAY = 25;
+
+    /** Blog drafts the IT Manager may write in 24 hours. */
+    public const DRAFTS_PER_DAY = 10;
+
+    public function __construct(private WordPressClient $wp, private Team $team) {}
+
+    /**
+     * The reason a change must wait for a person, or null when it may go live now.
+     *
+     * @param  array<string, mixed>  $item  what the plugin says about the page
+     * @param  array<string, mixed>  $after
+     */
+    public function needsApproval(string $kind, array $item, array $after = [], bool $askedFirst = false, ?array $before = null): ?string
+    {
+        $words = implode(' ', array_map('strval', array_merge(array_values($after), array_values((array) $before))));
+
+        return match (true) {
+            $askedFirst => 'The IT Manager asked for a check first',
+            $kind === 'price' => 'Prices always wait for a person',
+            $kind === 'status' => 'Publishing or unpublishing always waits for a person',
+            $kind !== 'draft' && (! isset($item['id'], $item['type'])) => 'The website did not say what this page is',
+            (bool) ($item['front_page'] ?? false) => 'It is on the home page',
+            (bool) ($item['shop_page'] ?? false) => 'It is a shop, cart or checkout page',
+            ($item['type'] ?? '') === 'product' => 'It is a product',
+            $kind === 'text' && self::touchesMoneyOrContact($words) => 'It changes a number, price, phone or link',
+            $kind !== 'draft' && $this->liveToday() >= self::LIVE_PER_DAY => 'Today\'s limit of '.self::LIVE_PER_DAY.' changes without a check is reached',
+            default => null,
+        };
+    }
+
+    /** Prices, offers, phone numbers and links written in page text are checked by a person. */
+    public static function touchesMoneyOrContact(string $text): bool
+    {
+        return preg_match('/\d|[٠-٩]|\b(bd|bhd|sar|aed|qar|kwd|omr|usd)\b|د\.ب|دينار|ريال|%|href|wa\.me|whatsapp|tel:|mailto:|@/iu', $text) === 1;
+    }
+
+    public function liveToday(): int
+    {
+        return WebChange::whereNull('decided_by')->where('status', 'applied')
+            ->where('applied_at', '>=', now()->subDay())->where('kind', '!=', 'draft')->count();
+    }
+
+    public function draftsToday(): int
+    {
+        return WebChange::where('kind', 'draft')->where('created_at', '>=', now()->subDay())->count();
+    }
+
+    /**
+     * Record a change and either make it now or leave it waiting for a person.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>  $after
+     */
+    public function propose(WebJob $job, string $kind, array $item, ?array $before, array $after, bool $askFirst = false): WebChange
+    {
+        $why = $this->needsApproval($kind, $item, $after, $askFirst, $before);
+        $change = WebChange::create([
+            'web_job_id' => $job->id,
+            'kind' => $kind,
+            'wp_id' => isset($item['id']) ? (int) $item['id'] : null,
+            'wp_title' => isset($item['title']) ? mb_substr((string) $item['title'], 0, 300) : null,
+            'wp_link' => isset($item['link']) ? mb_substr((string) $item['link'], 0, 500) : null,
+            'before' => $before,
+            'after' => $after,
+            'why_approval' => $why,
+            'status' => 'waiting',
+        ]);
+
+        if ($why === null) {
+            $this->apply($change);
+        }
+
+        return $change->refresh();
+    }
+
+    /**
+     * Make a waiting change on the website. Claimed first, so two presses (or two
+     * people) never make it twice. A failure is kept on the change, not thrown.
+     */
+    public function apply(WebChange $change, ?User $by = null): bool
+    {
+        if (WebChange::whereKey($change->id)->where('status', 'waiting')->update(['status' => 'applying']) !== 1) {
+            return false;
+        }
+        $change->refresh();
+
+        try {
+            $result = $this->send($change->kind, (int) $change->wp_id, (array) $change->after);
+        } catch (WebsiteProblem $problem) {
+            $change->update([
+                'status' => $problem->noAnswer ? 'unknown' : 'failed',
+                'error' => $problem->noAnswer ? 'The website did not answer in time: the change may or may not be live. Open the page to check.' : $problem->getMessage(),
+                'decided_by' => $by?->id,
+            ]);
+
+            return false;
+        }
+        if (($result['done'] ?? false) !== true) {
+            $change->update(['status' => 'failed', 'error' => 'The website did not confirm the change.', 'decided_by' => $by?->id]);
+
+            return false;
+        }
+
+        $after = (array) $change->after;
+        if ($change->kind === 'text' && isset($result['new'])) {
+            $after['new'] = (string) $result['new']; // as WordPress saved it, so it can be found again to undo
+        }
+        if ($change->kind === 'draft' && isset($result['id'])) {
+            $after['id'] = (int) $result['id'];
+            $change->wp_id = (int) $result['id'];
+            $change->wp_link = isset($result['preview']) ? mb_substr((string) $result['preview'], 0, 500) : null;
+        }
+        // What was really there at the moment of the change (a change may wait days for approval).
+        $before = $change->before;
+        if (in_array($change->kind, ['seo', 'price'], true) && is_array($result['before'] ?? null)) {
+            $before = array_intersect_key($result['before'], (array) $change->after);
+        } elseif ($change->kind === 'status' && isset($result['before'])) {
+            $before = ['status' => (string) $result['before']];
+        }
+        $change->fill(['status' => 'applied', 'before' => $before, 'after' => $after, 'applied_at' => now(), 'decided_by' => $by?->id, 'error' => null])->save();
+
+        return true;
+    }
+
+    /**
+     * Put back what was there before, only if the page still shows this change (so a
+     * later edit, by the office or by a person in WordPress, is never overwritten).
+     */
+    public function undo(WebChange $change, User $by): bool
+    {
+        if (! $change->canUndo() || WebChange::whereKey($change->id)->where('status', 'applied')->update(['status' => 'applying']) !== 1) {
+            return false;
+        }
+        $change->refresh();
+        $before = (array) $change->before;
+        $after = (array) $change->after;
+
+        try {
+            if (in_array($change->kind, ['seo', 'price', 'status'], true)) {
+                $item = $this->wp->get('item/'.(int) $change->wp_id);
+                $now = match ($change->kind) {
+                    'seo' => (array) ($item['seo'] ?? []),
+                    'price' => (array) ($item['product'] ?? []),
+                    default => ['status' => $item['status'] ?? null],
+                };
+                foreach ($after as $key => $value) {
+                    if ((string) ($now[$key] ?? '') !== (string) $value) {
+                        throw new WebsiteProblem('it was changed again since, so putting it back would undo the later change. Change it by hand or ask the IT Manager');
+                    }
+                }
+            }
+            $reverse = $change->kind === 'text' ? ['old' => (string) ($after['new'] ?? ''), 'new' => (string) ($before['old'] ?? '')] : $before;
+            $result = $this->send($change->kind, (int) $change->wp_id, $reverse);
+            if (($result['done'] ?? false) !== true) {
+                throw new WebsiteProblem('the website did not confirm it');
+            }
+        } catch (WebsiteProblem $problem) {
+            $change->update(['status' => 'applied', 'error' => 'Could not put it back: '.$problem->getMessage().'.']);
+
+            return false;
+        }
+        $change->update(['status' => 'undone', 'error' => null, 'undone_by' => $by->id]);
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function send(string $kind, int $id, array $data): array
+    {
+        return match ($kind) {
+            'text' => $this->wp->post("item/{$id}/text", ['old' => (string) ($data['old'] ?? ''), 'new' => (string) ($data['new'] ?? '')]),
+            'seo' => $this->wp->post("item/{$id}/seo", array_intersect_key($data, array_flip(['title', 'description', 'focus']))),
+            'status' => $this->wp->post("item/{$id}/status", ['status' => (string) ($data['status'] ?? '')]),
+            'price' => $this->wp->post("item/{$id}/price", array_intersect_key($data, array_flip(['regular_price', 'sale_price']))),
+            'draft' => $this->wp->post('draft', array_intersect_key($data, array_flip(['title', 'content', 'excerpt', 'lang']))),
+            default => throw new WebsiteProblem('unknown kind of change'),
+        };
+    }
+
+    /** Waiting changes of a request that will not go ahead are closed, never left to be approved. */
+    public function cancelWaiting(WebJob $job, string $reason): void
+    {
+        $job->changes()->where('status', 'waiting')->update(['status' => 'rejected', 'reject_reason' => $reason]);
+    }
+
+    /**
+     * After a person decided a waiting change: a change that could not be made goes
+     * back to the IT Manager; otherwise the request closes when nothing waits any more.
+     */
+    public function settle(WebJob $job, WebChange $decided, ?User $by = null): void
+    {
+        $job->refresh();
+        if (in_array($decided->fresh()->status, ['failed', 'unknown'], true)) {
+            $job->update(['status' => 'new', 'finished_at' => null]);
+            $this->toIt($job, 'The approved change'.($decided->wp_title ? ' on "'.$decided->wp_title.'"' : '').' could not be made: '.$decided->fresh()->error."\n\nRead the page again and do it again, or finish the request saying what was left out.", $by);
+
+            return;
+        }
+        if ($job->status === 'waiting' && ! $job->changes()->whereIn('status', ['waiting', 'applying'])->exists()) {
+            $job->update(['status' => 'done', 'finished_at' => now()]);
+        }
+    }
+
+    // ── Who works next ──
+
+    /**
+     * A message in the request's discussion, then the IT Manager works on it. When he
+     * is already working on this request, the message is only saved: no second run.
+     */
+    public function toIt(WebJob $job, string $body, ?User $from = null): void
+    {
+        $this->post($job, $body, $from, 'it');
+    }
+
+    /** The IT Manager's reason goes to the agent who asked, who rethinks the request. */
+    public function toRequester(WebJob $job, string $body): void
+    {
+        if ($job->agent !== null && $this->team->exists($job->agent)) {
+            $this->post($job, $body, null, $job->agent);
+        }
+    }
+
+    private function post(WebJob $job, string $body, ?User $from, string $agent): void
+    {
+        $message = Message::create(['channel' => $job->channel(), 'owner_id' => null, 'user_id' => $from?->id, 'body' => $body]);
+
+        $busy = AgentRun::where('channel', $job->channel())->where('agent', $agent)
+            ->whereIn('status', [AgentRun::WAITING, AgentRun::WORKING])->exists();
+        if ($busy) {
+            return;
+        }
+
+        RunAgent::dispatchAfterResponse(AgentRun::create([
+            'agent' => $agent,
+            'channel' => $job->channel(),
+            'owner_id' => null,
+            'message_id' => $message->id,
+            'status' => AgentRun::WORKING,
+            'step' => 'Reading the request',
+            'heartbeat_at' => now(),
+        ]));
+    }
+
+    /** The first message of a new job, written by whoever asked (labelled as them). */
+    public function start(WebJob $job): void
+    {
+        $from = $job->agent !== null && $this->team->exists($job->agent) ? 'Website request from '.$this->team->label($job->agent).' (an agent)' : 'Website request';
+        $this->toIt($job, "{$from}.\n\nRequest: {$job->title}\n\nDetails: {$job->details}".($job->page ? "\n\nPage: {$job->page}" : ''), $job->user);
+    }
+
+    /**
+     * After the IT Manager's turn on a request: if he stopped without doing it,
+     * refusing it or handing it on, the owner sees it instead of it waiting forever.
+     */
+    public function afterItRun(AgentRun $run, string $said): void
+    {
+        if ($run->agent !== 'it' || ($jobId = Channels::webJobId($run->channel)) === null) {
+            return;
+        }
+        $job = WebJob::find($jobId);
+        if ($job === null || $job->status !== 'new') {
+            return;
+        }
+        $this->cancelWaiting($job, 'The IT Manager stopped before finishing the request.');
+        $job->update(['status' => 'owner', 'it_reason' => 'The IT Manager stopped without finishing. He said: '.mb_substr(trim($said), 0, 600)]);
+    }
+
+    /** The people who may approve or put back website changes: the owner and those the owner chose. */
+    public static function mayApprove(User $user): bool
+    {
+        return $user->isOwner() || (bool) $user->approves_website;
+    }
+}

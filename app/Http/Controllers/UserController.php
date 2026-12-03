@@ -63,6 +63,14 @@ class UserController extends Controller
         return back()->with('status', "{$user->name} is now ".($role === 'owner' ? 'an owner' : 'staff').'.');
     }
 
+    /** Let a member of staff (Mohmd) approve and put back website changes, or stop it. */
+    public function website(User $user): RedirectResponse
+    {
+        $user->forceFill(['approves_website' => ! $user->approves_website])->save();
+
+        return back()->with('status', $user->approves_website ? "{$user->name} can now approve and put back website changes." : "{$user->name} no longer approves website changes.");
+    }
+
     public function toggle(User $user): RedirectResponse
     {
         if ($user->is(Auth::user())) {

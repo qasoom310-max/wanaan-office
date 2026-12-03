@@ -4,12 +4,15 @@ namespace App\Office;
 
 use App\Models\AgentName;
 use App\Models\Idea;
+use App\Models\WebJob;
 use App\Office\Erp\ErpClient;
 use App\Office\Seo\SeoClient;
 use App\Office\Tools\AgentTool;
 use App\Office\Tools\ErpTools;
 use App\Office\Tools\OfficeTools;
 use App\Office\Tools\SeoTools;
+use App\Office\Tools\WebsiteTools;
+use App\Office\Website\WordPressClient;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
@@ -118,6 +121,24 @@ class Team
         // projects the office key may write into — the SEO system enforces its own rules.
         if (in_array($agent, ['it', 'mkt'], true) && in_array('seo', $sources, true)) {
             array_push($tools, ...app(SeoTools::class)->writing($this->title($agent)));
+        }
+        // The website: the IT Manager reads it, and changes it only while working on a
+        // website request; everyone may ask for website work and rethink a refused one.
+        $website = app(WebsiteTools::class);
+        $job = $channel !== null && ($jobId = Channels::webJobId($channel)) !== null ? WebJob::find($jobId) : null;
+        if ($agent === 'it' && app(WordPressClient::class)->isConnected()) {
+            array_push($tools, ...$website->reading());
+            if ($job !== null) {
+                array_push($tools, ...$website->changing($job));
+            }
+        }
+        // Asking for new website work happens in the normal chats, not inside a request
+        // (so a refused request is changed, not filed again as another one).
+        if ($job === null) {
+            array_push($tools, ...$website->asking($agent));
+        }
+        if ($job !== null && $job->agent === $agent && $agent !== 'it') {
+            array_push($tools, ...$website->rethinking($job));
         }
         if (($playbook = $office->readPlaybook($agent)) !== null) {
             $tools[] = $playbook;

@@ -4,6 +4,7 @@ namespace App\Office;
 
 use App\Models\Idea;
 use App\Models\Message;
+use App\Models\WebJob;
 
 /**
  * The chats: the private Secretary chat, the shared Everyone chat, and a private
@@ -24,7 +25,17 @@ class Channels
             return Idea::whereKey(self::ideaId($channel))->exists();
         }
 
+        if (self::webJobId($channel) !== null) {
+            return WebJob::whereKey(self::webJobId($channel))->exists();
+        }
+
         return str_starts_with($channel, 'direct:') && $this->team->exists(substr($channel, 7));
+    }
+
+    /** The website request a discussion is about ("web:<id>"), or null. */
+    public static function webJobId(string $channel): ?int
+    {
+        return preg_match('/^web:(\d+)$/', $channel, $match) === 1 ? (int) $match[1] : null;
     }
 
     public static function idea(int $id): string
@@ -58,6 +69,7 @@ class Channels
         return match (true) {
             str_starts_with($channel, 'direct:') => substr($channel, 7),
             self::ideaId($channel) !== null => Idea::find(self::ideaId($channel))?->agent ?? 'it',
+            self::webJobId($channel) !== null => 'it',
             $channel === Message::EVERYONE => $this->team->mentionedIn($text) ?? 'sec',
             default => 'sec',
         };
@@ -68,6 +80,7 @@ class Channels
         return match (true) {
             str_starts_with($channel, 'direct:') => $this->team->label(substr($channel, 7)),
             self::ideaId($channel) !== null => 'IT request: '.(Idea::find(self::ideaId($channel))?->title ?? ''),
+            self::webJobId($channel) !== null => 'Website request: '.(WebJob::find(self::webJobId($channel))?->title ?? ''),
             $channel === Message::EVERYONE => 'Everyone',
             default => $this->team->label('sec'),
         };

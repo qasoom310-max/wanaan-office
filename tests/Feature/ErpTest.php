@@ -58,7 +58,8 @@ class ErpTest extends TestCase
         $team = app(Team::class);
 
         $this->assertFalse($team->hasData('acc'));
-        $this->assertSame(['office_ask_owner'], array_map(fn ($tool) => $tool->name, $team->toolsFor('acc')));
+        // Asking IT for website work is open to everyone; the ERP tools are not there.
+        $this->assertSame(['office_request_website', 'office_website_requests', 'office_ask_owner'], array_map(fn ($tool) => $tool->name, $team->toolsFor('acc')));
     }
 
     public function test_once_connected_each_agent_reads_only_its_own_section(): void

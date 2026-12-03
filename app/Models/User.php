@@ -28,6 +28,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_owner' => 'boolean',
+            'approves_website' => 'boolean',
             'must_change_password' => 'boolean',
             'disabled_at' => 'datetime',
         ];

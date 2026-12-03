@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * One change on the website, kept with what was there before so it can be put back.
+ */
+#[Fillable(['web_job_id', 'kind', 'wp_id', 'wp_title', 'wp_link', 'before', 'after', 'why_approval', 'status', 'error', 'reject_reason', 'decided_by', 'undone_by', 'applied_at'])]
+class WebChange extends Model
+{
+    public const KINDS = [
+        'text' => 'Text',
+        'seo' => 'Google title and description',
+        'draft' => 'New blog draft',
+        'status' => 'Publish or unpublish',
+        'price' => 'Price',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['before' => 'array', 'after' => 'array', 'applied_at' => 'datetime'];
+    }
+
+    /** @return BelongsTo<WebJob, $this> */
+    public function job(): BelongsTo
+    {
+        return $this->belongsTo(WebJob::class, 'web_job_id');
+    }
+
+    public const STATES = [
+        'waiting' => 'waiting for a check',
+        'applying' => 'being made',
+        'applied' => 'live',
+        'rejected' => 'not approved',
+        'undone' => 'put back',
+        'failed' => 'failed',
+        'unknown' => 'the website did not answer: check the page',
+    ];
+
+    /** A live change can be put back, except a draft (it never showed). */
+    public function canUndo(): bool
+    {
+        return $this->status === 'applied' && $this->kind !== 'draft';
+    }
+}
