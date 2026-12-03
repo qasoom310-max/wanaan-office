@@ -1,13 +1,15 @@
 {
     "area": "settings",
-    "title": "My desk warns you when the office timer stops",
+    "title": "The office now keeps its own timer running",
     "points": [
-        "If the timer that starts the routines has not run for 45 minutes, My desk shows a red warning.",
-        "Settings shows when the timer last ran, and the exact line to add in Hostinger so it runs every 10 minutes."
+        "While anyone has the office open, it starts its own timer every 10 minutes, so routines, reports and emails do not depend on Hostinger alone.",
+        "If the timer has not run for 45 minutes, My desk shows a red warning.",
+        "Settings shows when the timer last ran."
     ],
     "details": [
         "The weekly routines, the monthly reports, the website emails and the retries of stuck website jobs all start from a timer. Until now it ran from GitHub, which can skip or delay it for hours without telling anyone.",
-        "Now the office remembers when the timer last ran. My desk warns you if it has stopped. Settings shows the line to paste into Hostinger's Cron Jobs, so the server runs the timer itself."
+        "Now the office remembers when the timer last ran. My desk warns you if it has stopped. Settings shows the line to paste into Hostinger's Cron Jobs, so the server runs the timer itself.",
+        "Because the Hostinger timer did not start, the office now also starts the timer itself, at most once every 10 minutes, whenever someone signed in has it open. When the Hostinger timer works, it simply does the job first."
     ],
     "guide": [
         "Open the gear icon, then Settings, and find \"Office timer\".",

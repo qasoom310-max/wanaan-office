@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\Tick;
+use App\Http\Middleware\KickOfficeTimer;
 use App\Mail\OfficeMail;
 use App\Models\AgentRun;
 use App\Models\Message;
@@ -15,6 +17,7 @@ use App\Office\Team;
 use App\Office\Website\WebsiteWork;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Tests\Fakes\FakeAgentModel;
 use Tests\TestCase;
@@ -170,5 +173,18 @@ class OfficeModelTest extends TestCase
         $this->actingAs($mohmd)->post(route('questions.answer', $question), ['answer' => 'Al Salam'])->assertForbidden();
         $this->actingAs($boss)->post(route('questions.answer', $question), ['answer' => 'Al Salam'])->assertSessionHasNoErrors();
         $this->assertFalse($question->fresh()->isOpen());
+    }
+
+    public function test_the_office_starts_its_own_timer_when_the_cron_does_not(): void
+    {
+        $kick = new KickOfficeTimer;
+
+        $this->assertTrue($kick->kick(), 'Never ran: it starts.');
+        $this->assertNotNull(Setting::read(Tick::LAST));
+        $this->assertFalse($kick->kick(), 'Just ran: not again for ten minutes.');
+
+        $this->travel(11)->minutes();
+        Cache::forget('office:timer-kick');
+        $this->assertTrue($kick->kick());
     }
 }
