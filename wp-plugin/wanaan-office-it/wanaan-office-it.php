@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Wanaan Office IT
- * Description: Lets the Wanaan AI office's IT Manager read the site and make small, checked changes: page text (Elementor too), Rank Math titles and descriptions, blog drafts, publishing and simple product prices. Sign-in is a WordPress application password of a dedicated user; that user's role limits what can be done.
- * Version: 1.1.0
+ * Description: Lets the Wanaan AI office's IT Manager read the site and make small, checked changes: page text (Elementor too), Rank Math titles, descriptions and hiding a page from Google, blog drafts, publishing and simple product prices. Sign-in is a WordPress application password of a dedicated user; that user's role limits what can be done.
+ * Version: 1.2.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Wanaan
@@ -15,6 +15,9 @@ if (! defined('ABSPATH')) {
 final class Wanaan_Office_IT
 {
     const NS = 'wanaan-office/v1';
+
+    /** What the office may read and change: pages, posts, products and the rental car pages (/rent/). */
+    const TYPES = ['page', 'post', 'product', 'rbfw_item'];
 
     /** Settings keys inside an Elementor widget that hold words a visitor reads. */
     const TEXT_KEYS = ['title', 'editor', 'text', 'description', 'description_text', 'title_text', 'heading', 'content', 'caption', 'button_text', 'tab_title', 'tab_content', 'item_title', 'item_description', 'testimonial_content', 'testimonial_name', 'testimonial_job', 'prefix', 'suffix', 'alert_title', 'alert_description', 'inner_text', 'before_text', 'after_text', 'highlighted_text', 'rotating_text', 'link_text', 'placeholder'];
@@ -35,6 +38,7 @@ final class Wanaan_Office_IT
         }]];
 
         register_rest_route(self::NS, '/status', ['methods' => 'GET', 'callback' => [self::class, 'status'], 'permission_callback' => $can]);
+        register_rest_route(self::NS, '/titles', ['methods' => 'GET', 'callback' => [self::class, 'titles'], 'permission_callback' => $can]);
         register_rest_route(self::NS, '/find', ['methods' => 'GET', 'callback' => [self::class, 'find'], 'permission_callback' => $can]);
         register_rest_route(self::NS, '/item/(?P<id>\d+)', ['methods' => 'GET', 'callback' => [self::class, 'item'], 'permission_callback' => $can, 'args' => $id]);
         register_rest_route(self::NS, '/item/(?P<id>\d+)/text', ['methods' => 'POST', 'callback' => [self::class, 'text'], 'permission_callback' => $can, 'args' => $id]);
@@ -51,7 +55,7 @@ final class Wanaan_Office_IT
         $user = wp_get_current_user();
 
         return [
-            'plugin' => '1.1.0',
+            'plugin' => '1.2.0',
             'site' => home_url('/'),
             'user' => $user->user_login,
             'roles' => array_values($user->roles),
@@ -75,10 +79,7 @@ final class Wanaan_Office_IT
     public static function find(WP_REST_Request $request)
     {
         $q = sanitize_text_field((string) $request->get_param('q'));
-        $types = ['page', 'post'];
-        if (function_exists('wc_get_product')) {
-            $types[] = 'product';
-        }
+        $types = self::types();
         $type = (string) $request->get_param('type');
         if (in_array($type, $types, true)) {
             $types = [$type];
@@ -130,6 +131,44 @@ final class Wanaan_Office_IT
         }
 
         return $out;
+    }
+
+    /**
+     * Every published page, post, product and rental car with its Google title as it
+     * is set now: one short row each, a page of rows at a time, so the whole site can
+     * be checked without reading every page.
+     */
+    public static function titles(WP_REST_Request $request)
+    {
+        $types = self::types();
+        $type = (string) $request->get_param('type');
+        if (in_array($type, $types, true)) {
+            $types = [$type];
+        }
+        $offset = max(0, (int) $request->get_param('offset'));
+        $limit = min(200, max(1, (int) ($request->get_param('limit') ?: 200)));
+        $query = new WP_Query(['post_type' => $types, 'post_status' => 'publish', 'posts_per_page' => $limit, 'offset' => $offset, 'orderby' => 'ID', 'order' => 'ASC', 'lang' => '']);
+
+        $rows = [];
+        foreach ($query->posts as $post) {
+            if (! current_user_can('edit_post', $post->ID)) {
+                continue;
+            }
+            $seo = self::seo_values($post->ID);
+            $rows[] = [
+                'id' => $post->ID,
+                'type' => $post->post_type,
+                'name' => get_the_title($post),
+                'link' => get_permalink($post),
+                'lang' => function_exists('pll_get_post_language') ? (pll_get_post_language($post->ID) ?: null) : null,
+                'seo_title' => $seo['title'],
+                'has_description' => $seo['description'] !== '',
+                'noindex' => $seo['noindex'],
+            ];
+        }
+        $next = $offset + count($query->posts);
+
+        return ['rows' => $rows, 'total' => (int) $query->found_posts, 'next_offset' => $next < (int) $query->found_posts ? $next : null];
     }
 
     // ── Changing ──
@@ -237,6 +276,15 @@ final class Wanaan_Office_IT
                 update_post_meta($post->ID, $meta, wp_slash($value));
             }
         }
+        // Hide from Google (noindex) or show again (index); Rank Math's other robots
+        // settings on the page (nofollow, noarchive…) are kept as they are.
+        $noindex = $request->get_param('noindex');
+        if ($noindex !== null) {
+            $robots = get_post_meta($post->ID, 'rank_math_robots', true);
+            $robots = array_values(array_diff(is_array($robots) ? $robots : [], ['index', 'noindex']));
+            array_unshift($robots, rest_sanitize_boolean($noindex) ? 'noindex' : 'index');
+            update_post_meta($post->ID, 'rank_math_robots', $robots);
+        }
         clean_post_cache($post->ID);
 
         return ['done' => true, 'before' => $before, 'after' => self::seo_values($post->ID)];
@@ -333,8 +381,8 @@ final class Wanaan_Office_IT
     private static function post_or_error(WP_REST_Request $request)
     {
         $post = get_post((int) $request['id']);
-        if (! $post || ! in_array($post->post_type, ['page', 'post', 'product'], true)) {
-            return new WP_Error('not_found', 'No page, post or product with that id.', ['status' => 404]);
+        if (! $post || ! in_array($post->post_type, self::types(), true)) {
+            return new WP_Error('not_found', 'No page, post, product or rental car with that id.', ['status' => 404]);
         }
         if (! current_user_can('edit_post', $post->ID)) {
             return new WP_Error('forbidden', 'This WordPress user may not edit it.', ['status' => 403]);
@@ -405,7 +453,14 @@ final class Wanaan_Office_IT
             'title' => (string) get_post_meta($id, 'rank_math_title', true),
             'description' => (string) get_post_meta($id, 'rank_math_description', true),
             'focus' => (string) get_post_meta($id, 'rank_math_focus_keyword', true),
+            'noindex' => in_array('noindex', (array) get_post_meta($id, 'rank_math_robots', true), true),
         ];
+    }
+
+    /** The kinds of item this site has, of the ones the office may touch. */
+    private static function types()
+    {
+        return array_values(array_filter(self::TYPES, 'post_type_exists'));
     }
 
     /** The words on the page, each once, in page order. */

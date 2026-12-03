@@ -20,6 +20,9 @@ class WordPressClient
 
     public const PASSWORD = 'wp_password';
 
+    /** The plugin version in wp-plugin/ that the office expects on the website. */
+    public const PLUGIN_VERSION = '1.2.0';
+
     private const PREFIX = '/wp-json/wanaan-office/v1/';
 
     public function isConnected(): bool
@@ -121,7 +124,7 @@ class WordPressClient
         $message = (string) ($response->json('message') ?? '');
         throw new WebsiteProblem(match (true) {
             $response->status() === 401 => 'the website refused the sign-in (check the user name and application password)',
-            $response->status() === 404 && $response->json('code') === 'rest_no_route' => 'the Wanaan Office IT plugin is not installed or not active on the website',
+            $response->status() === 404 && $response->json('code') === 'rest_no_route' => 'the Wanaan Office IT plugin on the website is missing, switched off, or too old for this (install its newest version)',
             $response->redirect() => 'the website moved; connect it again in Settings',
             $message !== '' => strip_tags($message),
             default => 'the website answered with an error ('.$response->status().')',

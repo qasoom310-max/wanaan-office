@@ -1,0 +1,25 @@
+{
+    "area": "agents",
+    "title": "The IT Manager can finish big website requests, check the live site, and hide pages from Google",
+    "points": [
+        "A big request no longer has to fit in one go. While the IT Manager keeps making changes, he carries on in a new turn with a list of what is already done, up to five turns.",
+        "He checks every page's Google title on the live website first, instead of the SEO system's list, which can be weeks old.",
+        "He can now hide a page from Google (thank-you, checkout, search or demo pages), and change the rental car pages under /rent/. Both wait for Mohmd or the owner to approve.",
+        "The website plugin has a new version. Download it again from Settings and upload it in WordPress."
+    ],
+    "details": [
+        "Before, the IT Manager had one turn per request. A request with several jobs in it, like fixing ten Google titles, finding the pages with no title and hiding ten pages from Google, did not fit. He read the SEO system's whole page list, which was so long that it was cut off, and stopped without doing anything. The request then landed under \"Needs the owner\".",
+        "That list was also two weeks old. When the website was checked on 3 December, the car pages under /rent/ already had their own titles, no page had an empty title, and most of the pages to hide were already hidden. He could not see that.",
+        "Now he reads the Google title of every page straight from the website, in one short list he can narrow down (for example: only pages with no title, or only /rent/). The SEO system's list now says how old it is, gives one short line per page, and gives the full details only for a few pages at a time.",
+        "If he made changes in a turn but did not finish, he gets another turn with the list of what he already did, so he never does a page twice. After five turns, or a turn where he changed nothing, the request goes to the owner as before. When the owner sends it back, he gets five fresh turns.",
+        "Hiding a page from Google never deletes or redirects it. Because hiding the wrong page loses visitors, hiding or showing a page again always waits for a person. So does any change on a rental car page, the same as a product.",
+        "These two new abilities need the new version (1.2.0) of the website plugin. Until it is installed, he says the plugin is too old instead of pretending it worked."
+    ],
+    "guide": [
+        "Owner, once: open Settings, find \"Website (WordPress)\" and press \"Download the plugin\".",
+        "In WordPress: Plugins → Add New → Upload plugin → choose the file → Install. When WordPress asks, choose \"Replace current with uploaded\".",
+        "Back in Settings, connect the website again with the same user and application password. The message after connecting tells you if the plugin is still an old version.",
+        "On \"Website work\", open a request waiting under \"Needs the owner\", write in its discussion what you want (for example \"Do it with the live website: set the titles that are missing and hide the pages that should not be in Google\") and send it. The IT Manager starts again.",
+        "Pages to hide from Google show under \"Waiting for a check\". Read each one and press \"Approve: make it live\", or say why not."
+    ]
+}

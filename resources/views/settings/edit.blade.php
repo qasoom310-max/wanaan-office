@@ -81,7 +81,7 @@
             <p class="muted" style="margin:0">Not connected. The IT Manager cannot touch the website until it is.</p>
         @endif
         <ol class="muted" style="margin:0;padding-inline-start:18px">
-            <li><a href="{{ route('website.plugin') }}">Download the plugin</a>, then in WordPress: Plugins → Add New → Upload plugin → choose the file → Install → Activate.</li>
+            <li><a href="{{ route('website.plugin') }}">Download the plugin</a>, then in WordPress: Plugins → Add New → Upload plugin → choose the file → Install → Activate. To update it later, do the same and choose <b>Replace current with uploaded</b>.</li>
             <li>Users → Add New: a user only for the IT Manager (for example "office-it"), role <b>Shop manager</b>. Never an administrator.</li>
             <li>Open that user → Application passwords → name it "Wanaan Office" → Add. Copy the password it shows.</li>
             <li>Paste the user name and that password here.</li>

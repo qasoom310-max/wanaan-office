@@ -74,7 +74,8 @@ class WebsiteController extends Controller
         // three refusals only the owner (or an approver) can.
         $reopens = $job->status === 'owner' && (WebsiteWork::mayApprove($user) || $job->refusals < WebJob::MAX_REFUSALS);
         if ($reopens) {
-            $job->update(['status' => 'new']);
+            // Sent back by a person: he gets a fresh set of turns for it.
+            $job->update(['status' => 'new', 'carry_ons' => 0]);
             $job->refresh();
         }
         if ($job->status !== 'new') {

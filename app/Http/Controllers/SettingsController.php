@@ -74,7 +74,10 @@ class SettingsController extends Controller
 
         $missing = array_keys(array_filter(['Elementor' => ! data_get($status, 'has.elementor'), 'Rank Math' => ! data_get($status, 'has.rank_math'), 'editing pages' => ! data_get($status, 'can.edit_others_pages'), 'editing products' => ! data_get($status, 'can.edit_products')]));
 
-        return back()->with('status', 'Website connected as '.trim($data['wp_user']).'.'.($missing !== [] ? ' Not available: '.implode(', ', $missing).'.' : ''));
+        $version = (string) data_get($status, 'plugin', '0');
+        $old = version_compare($version, WordPressClient::PLUGIN_VERSION, '<') ? ' The plugin on the website is version '.$version.': download it again here and upload it in WordPress to update it to '.WordPressClient::PLUGIN_VERSION.'.' : '';
+
+        return back()->with('status', 'Website connected as '.trim($data['wp_user']).'.'.($missing !== [] ? ' Not available: '.implode(', ', $missing).'.' : '').$old);
     }
 
     /**

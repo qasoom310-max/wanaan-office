@@ -18,7 +18,8 @@ use App\Office\Team;
  * itself and what waits for a person (the owner's rule of 2026-12-03):
  *
  * - live: page text, Google titles and descriptions, new blog drafts;
- * - waits for Mohmd or the owner: the home page and the shop pages, products, prices
+ * - waits for Mohmd or the owner: the home page and the shop pages, products and rental
+ *   car pages, prices, hiding a page from Google or showing it again,
  *   (also prices, phone numbers and links written in page text), publishing or
  *   unpublishing, and everything past the daily limit.
  *
@@ -33,6 +34,9 @@ class WebsiteWork
 
     /** Blog drafts the IT Manager may write in 24 hours. */
     public const DRAFTS_PER_DAY = 10;
+
+    /** Extra turns the IT Manager gets on one request while he keeps making progress. */
+    public const CARRY_ONS = 4;
 
     public function __construct(private WordPressClient $wp, private Team $team, private PageShot $shots) {}
 
@@ -50,10 +54,12 @@ class WebsiteWork
             $askedFirst => 'The IT Manager asked for a check first',
             $kind === 'price' => 'Prices always wait for a person',
             $kind === 'status' => 'Publishing or unpublishing always waits for a person',
+            $kind === 'seo' && array_key_exists('noindex', $after) => 'Hiding a page from Google, or showing it again, always waits for a person',
             $kind !== 'draft' && (! isset($item['id'], $item['type'])) => 'The website did not say what this page is',
             (bool) ($item['front_page'] ?? false) => 'It is on the home page',
             (bool) ($item['shop_page'] ?? false) => 'It is a shop, cart or checkout page',
             ($item['type'] ?? '') === 'product' => 'It is a product',
+            ($item['type'] ?? '') === 'rbfw_item' => 'It is a rental car page',
             $kind === 'text' && self::touchesMoneyOrContact($words) => 'It changes a number, price, phone or link',
             $kind !== 'draft' && $this->liveToday() >= self::LIVE_PER_DAY => 'Today\'s limit of '.self::LIVE_PER_DAY.' changes without a check is reached',
             default => null,
@@ -261,7 +267,7 @@ class WebsiteWork
     {
         return match ($kind) {
             'text' => $this->wp->post("item/{$id}/text", ['old' => (string) ($data['old'] ?? ''), 'new' => (string) ($data['new'] ?? '')]),
-            'seo' => $this->wp->post("item/{$id}/seo", array_intersect_key($data, array_flip(['title', 'description', 'focus']))),
+            'seo' => $this->wp->post("item/{$id}/seo", array_intersect_key($data, array_flip(['title', 'description', 'focus', 'noindex']))),
             'status' => $this->wp->post("item/{$id}/status", ['status' => (string) ($data['status'] ?? '')]),
             'price' => $this->wp->post("item/{$id}/price", array_intersect_key($data, array_flip(['regular_price', 'sale_price']))),
             'draft' => $this->wp->post('draft', array_intersect_key($data, array_flip(['title', 'content', 'excerpt', 'lang']))),
@@ -341,8 +347,11 @@ class WebsiteWork
     }
 
     /**
-     * After the IT Manager's turn on a request: if he stopped without doing it,
-     * refusing it or handing it on, the owner sees it instead of it waiting forever.
+     * After the IT Manager's turn on a request. A big request does not fit in one turn:
+     * while he keeps changing the website he carries on in a new turn (up to CARRY_ONS
+     * times), with what is already done in front of him. If he stopped without doing
+     * anything, refusing it or handing it on, the owner sees it instead of it waiting
+     * forever.
      */
     public function afterItRun(AgentRun $run, string $said): void
     {
@@ -353,8 +362,21 @@ class WebsiteWork
         if ($job === null || $job->status !== 'new') {
             return;
         }
+
+        $madeProgress = $run->created_at !== null && $job->changes()->where('created_at', '>=', $run->created_at)->exists();
+        if ($madeProgress && $job->carry_ons < self::CARRY_ONS
+            && WebJob::whereKey($job->id)->where('status', 'new')->where('carry_ons', $job->carry_ons)->update(['carry_ons' => $job->carry_ons + 1]) === 1) {
+            $done = $job->changes()->oldest('id')->get()->map(fn (WebChange $change): string => '- '.$change->kind.' on "'.($change->wp_title ?? '?').'"'
+                .($change->wp_link ? ' ('.$change->wp_link.')' : '').': '.$change->status
+                .($change->kind === 'seo' ? ' '.json_encode($change->after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : ''))->implode("\n");
+            $this->toIt($job, 'Carry on with this request (turn '.($job->carry_ons + 2).'). Already done on it, do not repeat it:'."\n".$done
+                ."\n\nDo what is left, then finish with website_finish. If something cannot be done, say so in website_finish.");
+
+            return;
+        }
+
         $this->cancelWaiting($job, 'The IT Manager stopped before finishing the request.');
-        $job->update(['status' => 'owner', 'it_reason' => 'The IT Manager stopped without finishing. He said: '.mb_substr(trim($said), 0, 600)]);
+        $job->update(['status' => 'owner', 'it_reason' => 'The IT Manager stopped without finishing. He said: '.mb_substr(trim($said), 0, 2000)]);
     }
 
     /** Times a stopped request is handed back to the IT Manager before a person must look. */

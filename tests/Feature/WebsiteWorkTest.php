@@ -13,6 +13,7 @@ use App\Office\AgentModel;
 use App\Office\Team;
 use App\Office\Tools\AgentTool;
 use App\Office\Website\PageShot;
+use App\Office\Website\WebsiteWork;
 use App\Office\Website\WordPressClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -48,7 +49,9 @@ class WebsiteWorkTest extends TestCase
         Setting::write(WordPressClient::PASSWORD, 'abcd efgh');
 
         $this->pages = [
-            10 => ['id' => 10, 'type' => 'page', 'title' => 'Airport transfer', 'link' => 'https://www.site.test/airport/', 'front_page' => false, 'status' => 'publish', 'texts' => ['Book your airport ride today'], 'seo' => ['title' => 'Old title', 'description' => '', 'focus' => '']],
+            10 => ['id' => 10, 'type' => 'page', 'title' => 'Airport transfer', 'link' => 'https://www.site.test/airport/', 'front_page' => false, 'status' => 'publish', 'texts' => ['Book your airport ride today'], 'seo' => ['title' => 'Old title', 'description' => '', 'focus' => '', 'noindex' => false]],
+            40 => ['id' => 40, 'type' => 'rbfw_item', 'title' => 'Toyota Crown', 'link' => 'https://www.site.test/rent/toyota-crown/', 'front_page' => false, 'status' => 'publish', 'texts' => [], 'seo' => ['title' => '', 'description' => '', 'focus' => '', 'noindex' => false]],
+            50 => ['id' => 50, 'type' => 'page', 'title' => 'demo', 'link' => 'https://www.site.test/demo-2/', 'front_page' => false, 'status' => 'publish', 'texts' => [], 'seo' => ['title' => '', 'description' => '', 'focus' => '', 'noindex' => true]],
             1 => ['id' => 1, 'type' => 'page', 'title' => 'Home', 'link' => 'https://www.site.test/', 'front_page' => true, 'status' => 'publish', 'texts' => ['Welcome to Wanaan'], 'seo' => []],
             30 => ['id' => 30, 'type' => 'product', 'title' => 'Car', 'link' => 'https://www.site.test/car/', 'front_page' => false, 'status' => 'publish', 'texts' => [], 'product' => ['regular_price' => '20', 'sale_price' => '']],
         ];
@@ -85,6 +88,13 @@ class WebsiteWorkTest extends TestCase
             }
             if (preg_match('~^(item/\d+/(price|status)|draft)$~', $m[1])) {
                 return Http::response(['done' => true, 'id' => 99, 'preview' => 'https://www.site.test/?p=99']);
+            }
+            if ($m[1] === 'titles') {
+                // Two at a time, so the office has to page through them.
+                $offset = (int) ($request->data()['offset'] ?? 0);
+                $all = array_values(array_map(fn (array $p): array => ['id' => $p['id'], 'type' => $p['type'], 'name' => $p['title'], 'link' => $p['link'], 'lang' => 'en', 'seo_title' => (string) ($p['seo']['title'] ?? ''), 'has_description' => false, 'noindex' => (bool) ($p['seo']['noindex'] ?? false)], $this->pages));
+
+                return Http::response(['rows' => array_slice($all, $offset, 2), 'total' => count($all), 'next_offset' => $offset + 2 < count($all) ? $offset + 2 : null]);
             }
             if ($m[1] === 'status') {
                 return Http::response(['can' => ['manage_options' => $this->admin, 'edit_others_pages' => true, 'edit_products' => true], 'has' => ['elementor' => true, 'rank_math' => true]]);
@@ -306,6 +316,100 @@ class WebsiteWorkTest extends TestCase
 
         // The approver sees the link exactly as it would be saved.
         $this->actingAs($owner)->get(route('website'))->assertSee('href=&quot;https://evil.test&quot;', false);
+    }
+
+    public function test_a_big_request_carries_on_over_several_turns_while_it_makes_progress(): void
+    {
+        // Each turn sets one Google title and stops without finishing.
+        $this->model->useTools = [['wp_set_seo', ['id' => 10, 'title' => 'Airport Transfer in Bahrain | Wanaan']]];
+        $this->model->answer = 'Did one page; the rest next turn.';
+
+        ($this->tool('mkt', 'office_request_website')->run)(['title' => 'Fix many titles', 'details' => 'Set the Google titles of the service pages.']);
+        $this->app->terminate();
+
+        $job = WebJob::sole();
+        // The first turn and four more, then the owner sees it.
+        $this->assertSame(5, AgentRun::where('agent', 'it')->count());
+        $this->assertSame(WebsiteWork::CARRY_ONS, $job->carry_ons);
+        $this->assertSame('owner', $job->status);
+        $carryOn = Message::where('channel', $job->channel())->where('body', 'like', 'Carry on with this request (turn 2)%')->sole();
+        $this->assertStringContainsString('seo on "Airport transfer"', $carryOn->body);
+        $this->assertStringContainsString('Airport Transfer in Bahrain | Wanaan', $carryOn->body);
+
+        // Sent back by the owner, it gets a fresh set of turns.
+        $this->model->useTools = [['website_finish', ['summary' => 'All titles set.']]];
+        $this->actingAs(User::factory()->owner()->create())->post(route('website.reply', $job), ['body' => 'Finish it, please.']);
+        $this->app->terminate();
+        $this->assertSame('done', $job->fresh()->status);
+        $this->assertSame(0, $job->fresh()->carry_ons);
+    }
+
+    public function test_a_turn_that_changes_nothing_goes_to_the_owner_and_one_that_finishes_on_turn_two_is_done(): void
+    {
+        $this->model->answer = 'I could not read the page list.';
+        ($this->tool('mkt', 'office_request_website')->run)(['title' => 'Titles', 'details' => 'Fix them.']);
+        $this->app->terminate();
+        $this->assertSame('owner', WebJob::sole()->status);
+        $this->assertSame(1, AgentRun::count());
+        $this->assertStringContainsString('I could not read the page list.', WebJob::sole()->it_reason);
+
+        $this->model->useTools = [['wp_set_seo', ['id' => 10, 'title' => 'First']]];
+        $this->model->answerWith = function (): string {
+            $this->model->useTools = [['website_finish', ['summary' => 'Both done.']]];
+
+            return 'First one done.';
+        };
+        ($this->tool('mkt', 'office_request_website')->run)(['title' => 'Two titles', 'details' => 'Fix both.']);
+        $this->app->terminate();
+        $job = WebJob::latest('id')->first();
+        $this->assertSame('done', $job->status);
+        $this->assertSame(1, $job->carry_ons);
+        $this->assertSame('Both done.', $job->result);
+    }
+
+    public function test_hiding_a_page_from_google_waits_for_a_person_and_rental_car_pages_wait_too(): void
+    {
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'Noindex', 'details' => 'Hide the thank-you page.']);
+        $seo = $this->tool('it', 'wp_set_seo', $job->channel());
+
+        $this->assertStringContainsString('Hiding a page from Google', ($seo->run)(['id' => 10, 'noindex' => true]));
+        $this->assertSame(0, $this->sentTo('item/10/seo'));
+        $change = WebChange::sole();
+        $this->assertSame(['noindex' => false], $change->before);
+        $this->assertSame(['noindex' => true], $change->after);
+
+        $this->assertStringContainsString('already hidden', ($seo->run)(['id' => 50, 'noindex' => true]));
+        $this->assertStringContainsString('too old', ($seo->run)(['id' => 1, 'noindex' => true]), 'Plugin 1.1.0 does not report noindex, so it cannot set it either.');
+        $this->assertStringContainsString('It is a rental car page', ($seo->run)(['id' => 40, 'title' => 'Toyota Crown Rental in Bahrain | Wanaan']));
+        $this->assertSame(2, WebChange::count());
+
+        $owner = User::factory()->owner()->create();
+        $this->actingAs($owner)->post(route('website.approve', $change))->assertSessionHas('status');
+        $this->assertSame('applied', $change->fresh()->status);
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), 'item/10/seo') && $request->data() === ['noindex' => true]);
+        $this->assertTrue($this->pages[10]['seo']['noindex']);
+
+        // Putting it back shows the page in Google again.
+        $this->actingAs($owner)->post(route('website.undo', $change))->assertSessionHas('status');
+        $this->assertSame('undone', $change->fresh()->status);
+        $this->assertFalse($this->pages[10]['seo']['noindex']);
+    }
+
+    public function test_the_live_titles_list_is_read_page_by_page_and_filtered(): void
+    {
+        $titles = $this->tool('it', 'wp_titles');
+
+        $all = json_decode(($titles->run)([]), true);
+        $this->assertSame(5, $all['pages_on_the_website']);
+        $this->assertTrue($all['read_live_from_the_website']);
+
+        $none = json_decode(($titles->run)(['problem' => 'no_title']), true);
+        $this->assertEqualsCanonicalizing([1, 30, 40, 50], array_column($none['rows'], 'id'));
+        $this->assertSame([40], array_column(json_decode(($titles->run)(['problem' => 'no_title', 'url_contains' => '/rent/']), true)['rows'], 'id'));
+        $this->assertSame([50], array_column(json_decode(($titles->run)(['problem' => 'hidden']), true)['rows'], 'id'));
+
+        $this->pages[1]['seo']['title'] = 'Old title';
+        $this->assertEqualsCanonicalizing([1, 10], array_column(json_decode(($titles->run)(['problem' => 'same_title']), true)['rows'], 'id'));
     }
 
     public function test_text_that_is_not_on_the_page_is_not_recorded_and_tools_need_a_request_and_a_connection(): void

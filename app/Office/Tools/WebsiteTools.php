@@ -25,6 +25,12 @@ class WebsiteTools
     /** Managers plan two weeks of website work at once (the Marketing Manager), so they get more. */
     public const OPEN_PER_MANAGER = 10;
 
+    /** The kinds of item the website plugin works with (rbfw_item: the rental car pages). */
+    private const TYPES = ['page', 'post', 'product', 'rbfw_item'];
+
+    /** Rows wp_titles lists in one answer; it says how many more there are. */
+    private const TITLES_SHOWN = 150;
+
     /** The most text one page read returns, so a long page does not flood the answer. */
     private const READ_LIMIT = 30000;
 
@@ -34,10 +40,10 @@ class WebsiteTools
     public function reading(): array
     {
         return [
-            new AgentTool('wp_find', 'Find pages, blog posts and products on wanaan-bh.com by words, by id or by their address. Gives id, type, title, status, language, address, and whether it is the home page or built with Elementor.',
+            new AgentTool('wp_find', 'Find pages, blog posts, products and rental car pages (type rbfw_item, the /rent/ pages) on wanaan-bh.com by words, by id or by their address. Gives id, type, title, status, language, address, and whether it is the home page or built with Elementor.',
                 ['type' => 'object', 'properties' => [
                     'q' => ['type' => 'string', 'description' => 'Words, an id, or a full address (https://…).'],
-                    'type' => ['type' => 'string', 'enum' => ['page', 'post', 'product'], 'description' => 'Only this kind; leave out for all.'],
+                    'type' => ['type' => 'string', 'enum' => self::TYPES, 'description' => 'Only this kind; leave out for all.'],
                 ], 'required' => ['q']],
                 fn (array $in): string => 'Searching the website',
                 fn (array $in): string => $this->safely(fn (): array => $this->wp->get('find', array_filter(['q' => (string) ($in['q'] ?? ''), 'type' => $in['type'] ?? null])))),
@@ -108,6 +114,65 @@ class WebsiteTools
 
                     return 'Noted. Every agent can read it with office_website_page.';
                 }),
+            new AgentTool('wp_titles', 'The Google title (Rank Math) of every published page, post, product and rental car on wanaan-bh.com as it is NOW, one short row each: id, type, name, address, language, the title set for Google (empty = none set, Google gets "Name - Wanaan"), whether it has a description, whether it is hidden from Google. Use it instead of the SEO system\'s page list to find pages to fix, because that list can be weeks old. Narrow it with problem, type, lang or url_contains.',
+                ['type' => 'object', 'properties' => [
+                    'problem' => ['type' => 'string', 'enum' => ['no_title', 'same_title', 'no_description', 'hidden', 'shown'], 'description' => 'no_title: no Google title set; same_title: the same Google title as another page; no_description; hidden: hidden from Google (noindex); shown: not hidden.'],
+                    'type' => ['type' => 'string', 'enum' => self::TYPES],
+                    'lang' => ['type' => 'string', 'description' => 'en or ar.'],
+                    'url_contains' => ['type' => 'string', 'description' => 'A part of the address, e.g. /rent/ or /ar/.'],
+                ]],
+                fn (): string => 'Reading the Google titles of the whole website',
+                fn (array $in): string => $this->safely(fn (): array => $this->titles($in))),
+        ];
+    }
+
+    /**
+     * The live titles list from the website, filtered here so the answer stays short.
+     *
+     * @param  array<string, mixed>  $in
+     * @return array<string, mixed>
+     */
+    private function titles(array $in): array
+    {
+        $rows = [];
+        $offset = 0;
+        for ($pages = 0; $offset !== null && $pages < 10; $pages++) {
+            $answer = $this->wp->get('titles', array_filter(['offset' => $offset, 'limit' => 200, 'type' => $in['type'] ?? null], fn ($v): bool => $v !== null));
+            array_push($rows, ...(array) ($answer['rows'] ?? []));
+            $offset = isset($answer['next_offset']) ? (int) $answer['next_offset'] : null;
+        }
+
+        $sameTitle = collect($rows)->filter(fn (array $row): bool => ($row['seo_title'] ?? '') !== '' && ! ($row['noindex'] ?? false))
+            ->countBy(fn (array $row): string => mb_strtolower(trim((string) $row['seo_title'])))->filter(fn (int $n): bool => $n > 1);
+        $problem = (string) ($in['problem'] ?? '');
+        $lang = (string) ($in['lang'] ?? '');
+        $part = mb_strtolower(trim((string) ($in['url_contains'] ?? '')));
+
+        $found = collect($rows)->filter(function (array $row) use ($problem, $lang, $part, $sameTitle): bool {
+            $title = trim((string) ($row['seo_title'] ?? ''));
+
+            return ($lang === '' || ($row['lang'] ?? null) === $lang)
+                && ($part === '' || str_contains(mb_strtolower(rawurldecode((string) ($row['link'] ?? ''))), $part))
+                && match ($problem) {
+                    'no_title' => $title === '',
+                    'same_title' => $title !== '' && $sameTitle->has(mb_strtolower($title)),
+                    'no_description' => ! ($row['has_description'] ?? false),
+                    'hidden' => (bool) ($row['noindex'] ?? false),
+                    'shown' => ! ($row['noindex'] ?? false),
+                    default => true,
+                };
+        })->values();
+
+        return [
+            'read_live_from_the_website' => true,
+            'pages_on_the_website' => count($rows),
+            'matching' => $found->count(),
+            'rows' => $found->take(self::TITLES_SHOWN)->map(fn (array $row): array => [
+                'id' => $row['id'] ?? null, 'type' => $row['type'] ?? null, 'name' => $row['name'] ?? null,
+                'link' => rawurldecode((string) ($row['link'] ?? '')), 'lang' => $row['lang'] ?? null,
+                'google_title' => $row['seo_title'] ?? '', 'has_description' => $row['has_description'] ?? false, 'hidden' => $row['noindex'] ?? false,
+            ])->all(),
+            'more' => max(0, $found->count() - self::TITLES_SHOWN) > 0 ? ($found->count() - self::TITLES_SHOWN).' more; narrow it with type, lang or url_contains' : null,
         ];
     }
 
@@ -145,21 +210,39 @@ class WebsiteTools
 
                     return null;
                 })),
-            new AgentTool('wp_set_seo', 'Set the Google title, description and focus keyword (Rank Math) of a page, post or product. Give only what changes; an empty text removes it. Follow the SEO system\'s keywords for that page. The home page and products wait for a check.',
+            new AgentTool('wp_set_seo', 'Set the Google title, description and focus keyword (Rank Math) of a page, post, product or rental car, or hide it from Google (noindex true) or show it again (noindex false). Give only what changes; an empty text removes it. Follow the SEO system\'s keywords for that page. Hiding or showing, the home page, products and rental cars wait for a check. Hiding never deletes or redirects the page.',
                 ['type' => 'object', 'properties' => [
                     'id' => ['type' => 'integer'],
                     'title' => ['type' => 'string', 'description' => 'About 50–60 characters.'],
                     'description' => ['type' => 'string', 'description' => 'About 140–160 characters.'],
                     'focus' => ['type' => 'string', 'description' => 'The main keyword.'],
+                    'noindex' => ['type' => 'boolean', 'description' => 'True: hide the page from Google. False: show it in Google again. Leave out to keep as it is.'],
                     'ask_first' => $askFirst,
                 ], 'required' => ['id']],
-                fn (): string => 'Setting a Google title and description',
+                fn (array $in): string => array_key_exists('noindex', $in) ? ($in['noindex'] ? 'Asking to hide a page from Google' : 'Asking to show a page in Google again') : 'Setting a Google title and description',
                 fn (array $in): string|array => $this->change($job, 'seo', (int) ($in['id'] ?? 0), function (array $item) use ($in): array {
-                    $after = array_intersect_key($in, array_flip(['title', 'description', 'focus']));
+                    $after = array_map('strval', array_intersect_key($in, array_flip(['title', 'description', 'focus'])));
+                    // Hiding a page that is already hidden (or showing a shown one) is no change.
+                    if (array_key_exists('noindex', $in) && (bool) (($item['seo'] ?? [])['noindex'] ?? false) !== (bool) $in['noindex']) {
+                        $after['noindex'] = (bool) $in['noindex'];
+                    }
                     $before = array_intersect_key((array) ($item['seo'] ?? []), $after);
 
-                    return [$before, array_map('strval', $after)];
-                }, (bool) ($in['ask_first'] ?? false), fn (): ?string => array_intersect_key($in, array_flip(['title', 'description', 'focus'])) === [] ? 'Give a title, description or focus keyword.' : null)),
+                    return [$before, $after];
+                }, (bool) ($in['ask_first'] ?? false), function (array $item) use ($in): ?string {
+                    if (array_intersect_key($in, array_flip(['title', 'description', 'focus', 'noindex'])) === []) {
+                        return 'Give a title, description, focus keyword or noindex.';
+                    }
+                    if (array_key_exists('noindex', $in) && ! array_key_exists('noindex', (array) ($item['seo'] ?? []))) {
+                        return 'the Wanaan Office IT plugin on the website is too old to hide pages from Google. Ask the owner to install its newest version (1.2.0), or say so in website_finish.';
+                    }
+                    if (array_key_exists('noindex', $in) && (bool) (($item['seo'] ?? [])['noindex'] ?? false) === (bool) $in['noindex']
+                        && array_intersect_key($in, array_flip(['title', 'description', 'focus'])) === []) {
+                        return 'it is already '.($in['noindex'] ? 'hidden from' : 'shown in').' Google.';
+                    }
+
+                    return null;
+                })),
             new AgentTool('wp_new_draft', 'Write a new blog post as a DRAFT (never public by itself). To publish it later use wp_publish, which waits for a person. Use the Marketing Manager\'s or Content Writer\'s text; give its language (en or ar).',
                 ['type' => 'object', 'properties' => [
                     'title' => ['type' => 'string'],

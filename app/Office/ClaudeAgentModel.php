@@ -131,7 +131,7 @@ class ClaudeAgentModel implements AgentModel
                 }
 
                 if (is_string($content) && mb_strlen($content) > self::MAX_RESULT) {
-                    $content = mb_substr($content, 0, self::MAX_RESULT).' [cut short: ask for fewer days]';
+                    $content = mb_substr($content, 0, self::MAX_RESULT).' [cut short: too long for one answer. Ask for less: fewer days, a filter, or a smaller limit]';
                 }
 
                 $results[] = ['type' => 'tool_result', 'toolUseID' => $block->id, 'content' => $content, 'isError' => $isError];

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Website work someone asked the IT Manager for. He does it or refuses it with a reason;
  * the one who asked then changes the request or drops it.
  */
-#[Fillable(['agent', 'user_id', 'title', 'details', 'page', 'status', 'it_reason', 'refusals', 'result', 'owner_note', 'finished_at', 'retries'])]
+#[Fillable(['agent', 'user_id', 'title', 'details', 'page', 'status', 'it_reason', 'refusals', 'result', 'owner_note', 'finished_at', 'retries', 'carry_ons'])]
 class WebJob extends Model
 {
     /** After this many refusals the owner decides. */
@@ -29,7 +29,7 @@ class WebJob extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['finished_at' => 'datetime', 'refusals' => 'integer', 'retries' => 'integer'];
+        return ['finished_at' => 'datetime', 'refusals' => 'integer', 'retries' => 'integer', 'carry_ons' => 'integer'];
     }
 
     /** @return BelongsTo<User, $this> */

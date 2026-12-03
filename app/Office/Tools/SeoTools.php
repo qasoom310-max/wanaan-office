@@ -3,6 +3,7 @@
 namespace App\Office\Tools;
 
 use App\Office\Seo\SeoClient;
+use Illuminate\Support\Carbon;
 
 /**
  * The whole SEO system as the marketing team reads it: what the websites rank for and
@@ -12,6 +13,13 @@ use App\Office\Seo\SeoClient;
  */
 class SeoTools
 {
+    /** Pages read from the SEO system at most, matching pages listed, and the most listed in full. */
+    private const PAGES_READ = 3000;
+
+    private const PAGES_SHOWN = 400;
+
+    private const PAGES_FULL = 30;
+
     public function __construct(private SeoClient $seo) {}
 
     /**
@@ -40,9 +48,14 @@ class SeoTools
                 $byProject('structure'), fn (): string => 'Opening the SEO system: site sections', $read('structure')),
             new AgentTool('seo_numbers', 'The newest numbers of each kind for a website: search, overview, checks.',
                 $byProject('numbers'), fn (): string => 'Opening the SEO system: the numbers', $read('numbers')),
-            new AgentTool('seo_pages', 'Every page of a website the crawler found: title, main heading, outline, status (working, redirect, error), no-index, description, word count, images without alt text, schema and speed. Use it to check a page before linking to it or writing about it.',
-                $byProject('pages'), fn (): string => 'Opening the SEO system: the website\'s pages',
-                fn (array $in): string => $this->json($this->allPages((int) $in['project_id']))),
+            new AgentTool('seo_pages', 'The pages of a website as the SEO system\'s crawler last read them. The answer says how many days ago that was: it can be weeks old, so check the live page before acting on it. Without a filter you get one short row per page (address, title, status, no-index). Narrow it with problem or url_contains to get the full details of a few pages (main heading, outline, description, word count, images without alt text, schema, speed); use that to check a page before linking to it or writing about it.',
+                ['type' => 'object', 'properties' => [
+                    'project_id' => $project,
+                    'problem' => ['type' => 'string', 'enum' => ['no_title', 'same_title', 'no_description', 'no_index', 'not_working', 'redirect'], 'description' => 'Only pages with this problem.'],
+                    'url_contains' => ['type' => 'string', 'description' => 'A part of the address, e.g. /rent/ or /ar/.'],
+                ], 'required' => ['project_id']],
+                fn (): string => 'Opening the SEO system: the website\'s pages',
+                fn (array $in): string => $this->json($this->pages((int) $in['project_id'], (string) ($in['problem'] ?? ''), (string) ($in['url_contains'] ?? '')))),
             new AgentTool('seo_links', 'The blog posts and backlinks being followed: where they are, whether they still work and point to our page, and their 14/30/45/60-day reviews (indexed, clicks, impressions, position, top searches).',
                 $byProject('links'), fn (): string => 'Opening the SEO system: posts and backlinks', $read('links')),
             new AgentTool('seo_history', 'How one kind of number changed over time, newest first. kind is search, overview, checks or campaign:<campaign id>.',
@@ -65,11 +78,13 @@ class SeoTools
     }
 
     /**
-     * Every page of a website, page by page, up to a limit so one answer stays readable.
+     * The crawled pages of a website, filtered here, with full details only for a few:
+     * the full list of every page with its outline and schema is far too big for one
+     * answer (the IT Manager ran out of room reading it, 2026-12-03).
      *
-     * @return array{rows: list<mixed>, count: int, complete: bool}
+     * @return array<string, mixed>
      */
-    private function allPages(int $project): array
+    private function pages(int $project, string $problem = '', string $urlContains = ''): array
     {
         $rows = [];
         $after = 0;
@@ -77,9 +92,42 @@ class SeoTools
             $page = $this->seo->get('projects/'.$project.'/pages', ['after_id' => $after, 'limit' => 500]);
             array_push($rows, ...($page['data'] ?? []));
             $after = $page['next_after_id'] ?? null;
-        } while ($after !== null && count($rows) < 1500);
+        } while ($after !== null && count($rows) < self::PAGES_READ);
 
-        return ['rows' => array_slice($rows, 0, 1500), 'count' => min(count($rows), 1500), 'complete' => $after === null];
+        $rows = collect($rows);
+        $title = fn (array $row): string => mb_strtolower(trim((string) ($row['title'] ?? '')));
+        $sameTitle = $rows->filter(fn (array $row): bool => ($row['status_code'] ?? null) === 200 && ! ($row['no_index'] ?? false) && $title($row) !== '')
+            ->countBy($title)->filter(fn (int $n): bool => $n > 1);
+        $part = mb_strtolower(trim($urlContains));
+
+        $found = $rows->filter(fn (array $row): bool => ($part === '' || str_contains(mb_strtolower(rawurldecode((string) ($row['url'] ?? ''))), $part))
+            && match ($problem) {
+                'no_title' => ($row['status_code'] ?? null) === 200 && $title($row) === '',
+                'same_title' => ($row['status_code'] ?? null) === 200 && ! ($row['no_index'] ?? false) && $sameTitle->has($title($row)),
+                'no_description' => ($row['status_code'] ?? null) === 200 && trim((string) ($row['description'] ?? '')) === '',
+                'no_index' => (bool) ($row['no_index'] ?? false),
+                'not_working' => ! in_array($row['status_code'] ?? null, [200, 301, 302, 307, 308], true),
+                'redirect' => ($row['redirects_to'] ?? null) !== null,
+                default => true,
+            })->values();
+
+        $crawled = $rows->pluck('crawled_at')->filter()->sort()->values();
+        $newest = $crawled->last();
+        $daysOld = $newest !== null ? (int) Carbon::parse((string) $newest)->diffInDays(now()) : null;
+        $full = ($problem !== '' || $part !== '') && $found->count() <= self::PAGES_FULL;
+
+        return [
+            'crawled' => ['oldest' => $crawled->first(), 'newest' => $newest, 'days_old' => $daysOld],
+            'warning' => $daysOld !== null && $daysOld > 7 ? "This crawl is {$daysOld} days old: the website may have changed since. Check the live page before changing anything (the IT Manager: wp_titles and wp_read)." : null,
+            'pages_read' => $rows->count(),
+            'matching' => $found->count(),
+            'complete' => $after === null,
+            'rows' => $found->take(self::PAGES_SHOWN)->map(fn (array $row): array => $full ? $row : [
+                'url' => rawurldecode((string) ($row['url'] ?? '')), 'title' => $row['title'] ?? null, 'status_code' => $row['status_code'] ?? null,
+                'no_index' => $row['no_index'] ?? false, 'redirects_to' => $row['redirects_to'] ?? null,
+            ])->all(),
+            'note' => $full ? null : 'Short rows only: '.$found->count().' pages match'.($found->count() > self::PAGES_SHOWN ? ', the first '.self::PAGES_SHOWN.' are listed' : '').'. Filter with problem or url_contains to get the full details of '.self::PAGES_FULL.' or fewer.',
+        ];
     }
 
     /**
