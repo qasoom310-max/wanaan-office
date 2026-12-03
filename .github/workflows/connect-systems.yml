@@ -161,11 +161,11 @@ jobs:
           if [ "$DO_MAIL" = "true" ]; then
             ERP=$(find_site 'erp.wanaan-bh.com') || { echo "ERP folder not found on this server account."; exit 1; }
             grep -qE '^MAIL_HOST=' "$ERP/.env" || { echo "The ERP has no email settings."; exit 1; }
-            cp "$OFFICE/.env" "$OFFICE/.env.before-mail"
+            mkdir -p "$OFFICE/storage/app/private" && cp "$OFFICE/.env" "$OFFICE/storage/app/private/env-before-mail" && chmod 600 "$OFFICE/storage/app/private/env-before-mail"
             # The office keeps everything but its MAIL_ lines; those come from the ERP. Nothing is printed.
             { grep -vE '^MAIL_' "$OFFICE/.env"; grep -E '^MAIL_(MAILER|SCHEME|HOST|PORT|USERNAME|PASSWORD|ENCRYPTION|FROM_ADDRESS)=' "$ERP/.env"; echo 'MAIL_FROM_NAME="Wanaan Office"'; } > "$OFFICE/.env.new"
             mv "$OFFICE/.env.new" "$OFFICE/.env"
-            (cd "$OFFICE" && $PHP artisan config:cache >/dev/null 2>&1) || { echo "Config cache failed; the old settings are in .env.before-mail."; exit 1; }
+            (cd "$OFFICE" && $PHP artisan config:cache >/dev/null 2>&1) || { echo "Config cache failed; the old settings are in storage/app/private/env-before-mail."; exit 1; }
             echo "Email settings copied from the ERP to the office."
             if [ -n "$MAIL_TEST_USER" ]; then
               (cd "$OFFICE" && $PHP artisan office:mail-test "$MAIL_TEST_USER" 2>&1 | tail -1)
