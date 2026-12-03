@@ -106,11 +106,13 @@ class PageShot
 
     /**
      * A stored picture as content blocks the agent can look at: the page cut into
-     * pieces, top first, as JPEG.
+     * pieces, top first, as JPEG. A long page is shown in parts: the top pieces, or the
+     * bottom ones.
      *
+     * @param  'top'|'bottom'  $part
      * @return list<array<string, mixed>>
      */
-    public function forAgent(string $path, string $label): array
+    public function forAgent(string $path, string $label, string $part = 'top'): array
     {
         $raw = Storage::disk('local')->get($path);
         $image = $raw !== null ? @imagecreatefromstring($raw) : false;
@@ -122,10 +124,20 @@ class PageShot
         $height = imagesy($image);
         $pieces = max(1, (int) ceil($height / self::SLICE_HEIGHT));
         $shown = min($pieces, self::MAX_SLICES);
+        $first = $part === 'bottom' ? $pieces - $shown : 0;
         $left = $pieces - $shown;
-        $blocks = [['type' => 'text', 'text' => $label.($pieces > 1 ? " (the page in {$shown} pieces, top first".($left > 0 ? "; the bottom {$left} pieces are left out" : '').')' : '').':']];
+        $where = match (true) {
+            $pieces === 1 => '',
+            $left === 0 => " (the whole page in {$pieces} pieces, top first)",
+            $part === 'bottom' => ' (the BOTTOM of the page: pieces '.($first + 1)."–{$pieces} of {$pieces}; the top {$left} are left out, wp_look with part top shows them)",
+            default => " (the TOP of the page: pieces 1–{$shown} of {$pieces}; the bottom {$left} are left out, wp_look with part bottom shows them)",
+        };
+        if ($height >= 16383) {
+            $where .= ' Google stops pictures at this height, so the very end of this long page may be missing; the computer view (device desktop) is shorter.';
+        }
+        $blocks = [['type' => 'text', 'text' => $label.$where.':']];
 
-        for ($i = 0; $i < $shown; $i++) {
+        for ($i = $first; $i < $first + $shown; $i++) {
             $top = $i * self::SLICE_HEIGHT;
             $h = min(self::SLICE_HEIGHT, $height - $top);
             $piece = imagecreatetruecolor($width, $h);

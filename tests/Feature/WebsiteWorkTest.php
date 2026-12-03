@@ -35,6 +35,8 @@ class WebsiteWorkTest extends TestCase
     /** @var list<string> Pages Google was asked to picture. */
     private array $pictured = [];
 
+    private int $pageHeight = 2000;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -95,7 +97,7 @@ class WebsiteWorkTest extends TestCase
     /** A tall page picture: two pieces for the agent. */
     private function png(): string
     {
-        $image = imagecreatetruecolor(400, 2000);
+        $image = imagecreatetruecolor(400, $this->pageHeight);
         ob_start();
         imagepng($image);
 
@@ -451,5 +453,22 @@ class WebsiteWorkTest extends TestCase
         // The change's "after" picture is now the page's latest; the old look picture is cleared.
         $this->assertSame(WebChange::sole()->after_shot, WebPage::sole()->shot);
         $this->assertCount(0, Storage::disk('local')->allFiles('web-shots/pages'));
+    }
+
+    public function test_a_long_page_is_seen_top_then_bottom_from_one_picture(): void
+    {
+        Storage::fake('local');
+        Setting::write(PageShot::KEY, 'AIza'.str_repeat('x', 35));
+        $this->pageHeight = 12000; // 8 pieces: 6 shown at a time
+        $look = $this->tool('it', 'wp_look');
+
+        $top = ($look->run)(['url' => 'https://www.site.test/airport/']);
+        $this->assertStringContainsString('the TOP of the page: pieces 1–6 of 8', $top[0]['text']);
+        $this->assertCount(6, array_filter($top, fn (array $b): bool => $b['type'] === 'image'));
+
+        $bottom = ($look->run)(['url' => 'https://www.site.test/airport/', 'part' => 'bottom']);
+        $this->assertStringContainsString('the BOTTOM of the page: pieces 3–8 of 8', $bottom[0]['text']);
+        $this->assertCount(6, array_filter($bottom, fn (array $b): bool => $b['type'] === 'image'));
+        $this->assertCount(1, $this->pictured); // the bottom came from the same picture
     }
 }

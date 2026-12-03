@@ -51,6 +51,7 @@ class WebsiteTools
                     'url' => ['type' => 'string', 'description' => 'The full address of the page (https://…), from wp_find or wp_read.'],
                     'device' => ['type' => 'string', 'enum' => ['mobile', 'desktop'], 'description' => 'Phone (most visitors) or computer. Default phone.'],
                     'fresh' => ['type' => 'boolean', 'description' => 'True to take a new picture even when a current note exists (after someone says the page looks wrong).'],
+                    'part' => ['type' => 'string', 'enum' => ['top', 'bottom'], 'description' => 'A long page is shown in parts: top (default) or bottom. Looking at the other part of a page you saw in the last hour reuses that picture.'],
                 ], 'required' => ['url']],
                 fn (array $in): string => 'Looking at a page of the website',
                 function (array $in): string|array {
@@ -59,9 +60,16 @@ class WebsiteTools
                         return 'Not looked: give a full https address on the website itself.';
                     }
                     $desktop = ($in['device'] ?? '') === 'desktop';
+                    $part = ($in['part'] ?? '') === 'bottom' ? 'bottom' : 'top';
+                    $label = 'The page '.$url.' on a '.($desktop ? 'computer' : 'phone');
                     $page = WebPage::where('url', WebPage::key($url))->first();
-                    if (! $desktop && ! ($in['fresh'] ?? false) && $page?->noteIsCurrent()) {
+                    if (! $desktop && ! ($in['fresh'] ?? false) && $part === 'top' && $page?->noteIsCurrent()) {
                         return 'Already noted, no picture needed: '.$this->json($page->forAgent()).' Use fresh: true only if you must see it again.';
+                    }
+                    // The other part of a page just pictured: the same picture, no second trip to Google.
+                    if (! $desktop && ! ($in['fresh'] ?? false) && $page?->shot !== null && $page->shot_at?->greaterThan(now()->subHour())
+                        && ($page->changed_at === null || $page->shot_at->greaterThanOrEqualTo($page->changed_at))) {
+                        return $this->shots->forAgent($page->shot, $label.' (picture from '.$page->shot_at->diffForHumans().')', $part);
                     }
                     try {
                         $path = $this->shots->take($url, $desktop ? 'desktop' : 'mobile', 'web-shots/pages');
@@ -73,7 +81,7 @@ class WebsiteTools
                     }
 
                     return [
-                        ...$this->shots->forAgent($path, 'The page '.$url.' on a '.($desktop ? 'computer' : 'phone').' now'),
+                        ...$this->shots->forAgent($path, $label.' now', $part),
                         ['type' => 'text', 'text' => 'Now write what a visitor sees here with wp_note_page, so the whole team can read it without another picture.'],
                     ];
                 }),
