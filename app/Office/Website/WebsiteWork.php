@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\User;
 use App\Models\WebChange;
 use App\Models\WebJob;
+use App\Models\WebPage;
 use App\Office\Channels;
 use App\Office\Team;
 
@@ -150,6 +151,7 @@ class WebsiteWork
             $before = ['status' => (string) $result['before']];
         }
         $change->fill(['status' => 'applied', 'before' => $before, 'after' => $after, 'applied_at' => now(), 'decided_by' => $by?->id, 'error' => null])->save();
+        $this->pageChanged($change);
 
         return true;
     }
@@ -192,8 +194,18 @@ class WebsiteWork
             return false;
         }
         $change->update(['status' => 'undone', 'error' => null, 'undone_by' => $by?->id]);
+        $this->pageChanged($change);
 
         return true;
+    }
+
+    /** The page's shared note no longer matches it: marked so, until the IT Manager notes it again. */
+    private function pageChanged(WebChange $change): void
+    {
+        if ($change->kind !== 'draft' && preg_match('#^https://#i', (string) $change->wp_link) === 1) {
+            $page = WebPage::at((string) $change->wp_link);
+            $page->fill(['changed_at' => now(), 'title' => $change->wp_title ?? $page->title])->save();
+        }
     }
 
     /**
@@ -222,7 +234,10 @@ class WebsiteWork
         }
         if ($reason === null) {
             try {
-                $change->update([$which.'_shot' => $this->shots->take((string) $change->wp_link)]);
+                $change->update([$which.'_shot' => $path = $this->shots->take((string) $change->wp_link)]);
+                if ($which === 'after') {
+                    $this->shots->keepForPage((string) $change->wp_link, $path, $change->wp_title);
+                }
 
                 return;
             } catch (WebsiteProblem $problem) {

@@ -3,6 +3,7 @@
 namespace App\Office\Website;
 
 use App\Models\Setting;
+use App\Models\WebPage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -85,6 +86,22 @@ class PageShot
         Storage::disk('local')->put($path, $raw);
 
         return $path;
+    }
+
+    /**
+     * Make this the page's latest picture in the shared library. The page's previous
+     * library-only picture is removed; pictures kept with a change are never removed.
+     */
+    public function keepForPage(string $url, string $path, ?string $title = null): WebPage
+    {
+        $page = WebPage::at($url);
+        $old = $page->shot;
+        $page->fill(['shot' => $path, 'shot_at' => now(), 'title' => $title ?? $page->title])->save();
+        if ($old !== null && $old !== $path && str_starts_with($old, 'web-shots/pages/')) {
+            Storage::disk('local')->delete($old);
+        }
+
+        return $page;
     }
 
     /**

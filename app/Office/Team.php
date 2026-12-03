@@ -137,6 +137,8 @@ class Team
         if ($job === null) {
             array_push($tools, ...$website->asking($agent));
         }
+        // Everyone reads what the live website shows, from the IT Manager's notes.
+        array_push($tools, ...$website->sharing());
         if ($job !== null && $job->agent === $agent && $agent !== 'it') {
             array_push($tools, ...$website->rethinking($job));
         }

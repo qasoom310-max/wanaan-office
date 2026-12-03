@@ -4,6 +4,7 @@ namespace App\Office\Tools;
 
 use App\Models\WebChange;
 use App\Models\WebJob;
+use App\Models\WebPage;
 use App\Office\Team;
 use App\Office\Website\PageShot;
 use App\Office\Website\WebsiteProblem;
@@ -45,10 +46,11 @@ class WebsiteTools
 
                     return mb_strlen($text) > self::READ_LIMIT ? mb_substr($text, 0, self::READ_LIMIT).'… (cut: the page is long)' : $text;
                 }),
-            new AgentTool('wp_look', 'See a page of wanaan-bh.com as a visitor sees it: a picture of the whole page taken in a real browser (Google), on a phone or a computer. Use it to check how a page looks, before and after your work, or when someone says something looks wrong. Takes about half a minute.',
+            new AgentTool('wp_look', 'See a page of wanaan-bh.com as a visitor sees it: a picture of the whole page taken in a real browser (Google), on a phone or a computer. If the page already has a current written note, you get the note instead (pictures are costly); ask fresh to see it anyway. Takes about half a minute.',
                 ['type' => 'object', 'properties' => [
                     'url' => ['type' => 'string', 'description' => 'The full address of the page (https://…), from wp_find or wp_read.'],
                     'device' => ['type' => 'string', 'enum' => ['mobile', 'desktop'], 'description' => 'Phone (most visitors) or computer. Default phone.'],
+                    'fresh' => ['type' => 'boolean', 'description' => 'True to take a new picture even when a current note exists (after someone says the page looks wrong).'],
                 ], 'required' => ['url']],
                 fn (array $in): string => 'Looking at a page of the website',
                 function (array $in): string|array {
@@ -56,13 +58,44 @@ class WebsiteTools
                     if (! $this->onTheSite($url)) {
                         return 'Not looked: give a full https address on the website itself.';
                     }
+                    $desktop = ($in['device'] ?? '') === 'desktop';
+                    $page = WebPage::where('url', WebPage::key($url))->first();
+                    if (! $desktop && ! ($in['fresh'] ?? false) && $page?->noteIsCurrent()) {
+                        return 'Already noted, no picture needed: '.$this->json($page->forAgent()).' Use fresh: true only if you must see it again.';
+                    }
                     try {
-                        $path = $this->shots->take($url, ($in['device'] ?? '') === 'desktop' ? 'desktop' : 'mobile', 'web-shots/looks');
+                        $path = $this->shots->take($url, $desktop ? 'desktop' : 'mobile', 'web-shots/pages');
                     } catch (WebsiteProblem $problem) {
                         return 'Could not look: '.$problem->getMessage().'.';
                     }
+                    if (! $desktop) {
+                        $this->shots->keepForPage($url, $path);
+                    }
 
-                    return $this->shots->forAgent($path, 'The page '.$url.' on a '.(($in['device'] ?? '') === 'desktop' ? 'computer' : 'phone').' now');
+                    return [
+                        ...$this->shots->forAgent($path, 'The page '.$url.' on a '.($desktop ? 'computer' : 'phone').' now'),
+                        ['type' => 'text', 'text' => 'Now write what a visitor sees here with wp_note_page, so the whole team can read it without another picture.'],
+                    ];
+                }),
+            new AgentTool('wp_note_page', 'Write down what a visitor sees on a page you just looked at (or just changed), for the whole team: the main heading, the offers and prices shown, the buttons and phone numbers, the language, the photos, and anything wrong or missing. Plain words, 5–15 lines. The other agents read this instead of a picture.',
+                ['type' => 'object', 'properties' => [
+                    'url' => ['type' => 'string'],
+                    'note' => ['type' => 'string'],
+                ], 'required' => ['url', 'note']],
+                fn (): string => 'Noting what a page shows',
+                function (array $in): string {
+                    $url = trim((string) ($in['url'] ?? ''));
+                    $note = trim((string) ($in['note'] ?? ''));
+                    if (! $this->onTheSite($url) || $note === '') {
+                        return 'Not noted: give the page address on the website and the note.';
+                    }
+                    $page = WebPage::at($url);
+                    if ($page->shot_at === null || $page->shot_at->lessThan(now()->subDay())) {
+                        return 'Not noted: look at the page first (wp_look), so the note is about what is really there now.';
+                    }
+                    $page->fill(['description' => mb_substr($note, 0, 3000), 'described_at' => now()])->save();
+
+                    return 'Noted. Every agent can read it with office_website_page.';
                 }),
         ];
     }
@@ -235,6 +268,32 @@ class WebsiteTools
     }
 
     /**
+     * For every agent: what the live website shows, from the IT Manager's notes (text,
+     * never a picture, so it costs almost nothing to read).
+     *
+     * @return list<AgentTool>
+     */
+    public function sharing(): array
+    {
+        return [
+            new AgentTool('office_website_page', 'What the live website wanaan-bh.com shows, page by page, as the IT Manager last saw it: headings, offers, prices shown, buttons, language, problems. Give words or a page address; leave empty for the list of noted pages. If a note is missing or not current, ask the IT Manager (office_request_website) to look at the page.',
+                ['type' => 'object', 'properties' => ['q' => ['type' => 'string', 'description' => 'Words from the page title or its address.']]],
+                fn (): string => 'Reading the website notes',
+                function (array $in): string {
+                    $q = trim((string) ($in['q'] ?? ''));
+                    if ($q === '') {
+                        return $this->json(WebPage::whereNotNull('description')->orderBy('url')->limit(100)->get()
+                            ->map(fn (WebPage $page): array => ['page' => $page->url, 'title' => $page->title, 'noted' => $page->described_at?->timezone('Asia/Bahrain')->format('j M Y'), 'current' => $page->noteIsCurrent()])->all() ?: 'No page has been noted yet.');
+                    }
+                    $exact = str_starts_with($q, 'http') ? WebPage::where('url', WebPage::key($q))->first() : null;
+                    $pages = $exact !== null ? collect([$exact]) : WebPage::where(fn ($query) => $query->where('url', 'like', '%'.$q.'%')->orWhere('title', 'like', '%'.$q.'%'))->limit(5)->get();
+
+                    return $pages->isEmpty() ? 'No note about that page yet. Ask the IT Manager to look at it (office_request_website).' : $this->json($pages->map(fn (WebPage $page): array => $page->forAgent())->all());
+                }),
+        ];
+    }
+
+    /**
      * For every agent: ask for website work, and see their own requests.
      *
      * @return list<AgentTool>
@@ -373,7 +432,7 @@ class WebsiteTools
         }
 
         return [
-            ['type' => 'text', 'text' => $text.' Compare the two pictures: is the change there, in the right place and language, and is nothing else broken? If it came out wrong, put it back with wp_put_back.'],
+            ['type' => 'text', 'text' => $text.' Compare the two pictures: is the change there, in the right place and language, and is nothing else broken? If it came out wrong, put it back with wp_put_back. If it is right, update the page\'s note with wp_note_page so the team knows what is live.'],
             ...($change->before_shot !== null ? $this->shots->forAgent($change->before_shot, 'BEFORE the change') : []),
             ...$this->shots->forAgent($change->after_shot, 'AFTER the change'),
         ];

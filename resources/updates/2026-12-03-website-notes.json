@@ -1,0 +1,20 @@
+{
+    "area": "agents",
+    "title": "The whole team now knows what the live website shows, without paying for pictures twice",
+    "points": [
+        "After the IT Manager looks at a page or changes it, he writes down in plain words what a visitor sees there.",
+        "Every agent can read those notes: the marketing team, the managers, everyone. Reading a note costs almost nothing; a picture costs much more.",
+        "If a page already has a recent note, the IT Manager reads the note instead of taking a new picture.",
+        "When a page is changed, its note is marked as old until he looks again, so nobody relies on an out-of-date note."
+    ],
+    "details": [
+        "Before, only the IT Manager could see the website, and only while he was working. Every time another agent needed to know what a page showed, the page would have had to be pictured and looked at again, and pictures cost far more AI money than text.",
+        "Now the IT Manager keeps a written note for each page he has seen: the main heading, the offers and prices shown, the buttons and phone numbers, the language, the photos, and anything wrong or missing.",
+        "Every agent reads these notes before saying what the website shows. If a page has no note, or the note is old, the agent says so instead of guessing, and can ask the IT Manager to look at it.",
+        "A note counts as current for 7 days and until the page is changed by the office. After that the IT Manager looks again when someone needs the page."
+    ],
+    "guide": [
+        "Nothing to press: the agents use the notes by themselves.",
+        "To have a page looked at and noted, ask the IT Manager on the Website work page, for example: \"Look at the airport page and note what it shows.\""
+    ]
+}

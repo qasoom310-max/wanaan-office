@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\WebChange;
 use App\Models\WebJob;
+use App\Models\WebPage;
 use App\Office\AgentModel;
 use App\Office\Team;
 use App\Office\Tools\AgentTool;
@@ -401,7 +402,7 @@ class WebsiteWorkTest extends TestCase
         $blocks = ($look->run)(['url' => 'https://site.test/airport/', 'device' => 'desktop']);
         $this->assertSame('image', $blocks[1]['type']);
         $this->assertStringContainsString('strategy=desktop', (string) Http::recorded(fn (Request $r) => str_contains($r->url(), 'pagespeedonline'))->last()[0]->url());
-        $this->assertCount(1, Storage::disk('local')->allFiles('web-shots/looks'));
+        $this->assertCount(1, Storage::disk('local')->allFiles('web-shots/pages'));
 
         $job = WebJob::create(['agent' => 'mkt', 'title' => 'Airport heading', 'details' => 'x']);
         ($this->tool('it', 'wp_change_text', $job->channel())->run)(['id' => 10, 'old' => 'Book your airport ride today', 'new' => 'Book your airport transfer today']);
@@ -413,5 +414,42 @@ class WebsiteWorkTest extends TestCase
         $this->assertSame('undone', $change->fresh()->status);
         $this->assertNull($change->fresh()->undone_by);
         $this->assertStringContainsString('broke onto two lines', $change->fresh()->reject_reason);
+    }
+
+    public function test_the_it_manager_looks_once_and_notes_it_and_every_agent_reads_the_note_without_a_picture(): void
+    {
+        Storage::fake('local');
+        Setting::write(PageShot::KEY, 'AIza'.str_repeat('x', 35));
+        $look = $this->tool('it', 'wp_look');
+        $note = $this->tool('it', 'wp_note_page');
+
+        // A note needs a look first, so it is about what is really there.
+        $this->assertStringContainsString('look at the page first', ($note->run)(['url' => 'https://www.site.test/airport/', 'note' => 'x']));
+
+        $blocks = ($look->run)(['url' => 'https://www.site.test/airport/']);
+        $this->assertStringContainsString('wp_note_page', end($blocks)['text']);
+        $this->assertStringContainsString('Noted', ($note->run)(['url' => 'https://site.test/airport', 'note' => 'Heading: Book your airport ride today. Price shown: 15 BD. WhatsApp button.']));
+        $this->assertCount(1, $this->pictured);
+
+        // Looking again while the note is current costs nothing: the note comes back, not a picture.
+        $again = ($look->run)(['url' => 'https://www.site.test/airport/?utm=x']);
+        $this->assertIsString($again);
+        $this->assertStringContainsString('Already noted', $again);
+        $this->assertCount(1, $this->pictured);
+
+        // Any agent reads it as text.
+        $read = ($this->tool('mkt', 'office_website_page')->run)(['q' => 'airport']);
+        $this->assertStringContainsString('15 BD', $read);
+        $this->assertStringContainsString('"current":true', $read);
+
+        // A change on the page marks the note as old until it is noted again.
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'Heading', 'details' => 'x']);
+        $this->travel(1)->minutes();
+        ($this->tool('it', 'wp_set_seo', $job->channel())->run)(['id' => 10, 'title' => 'Airport transfer']);
+        $read = ($this->tool('limo', 'office_website_page')->run)(['q' => 'https://www.site.test/airport/']);
+        $this->assertStringContainsString('changed after this note', $read);
+        // The change's "after" picture is now the page's latest; the old look picture is cleared.
+        $this->assertSame(WebChange::sole()->after_shot, WebPage::sole()->shot);
+        $this->assertCount(0, Storage::disk('local')->allFiles('web-shots/pages'));
     }
 }

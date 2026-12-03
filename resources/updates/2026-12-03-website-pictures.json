@@ -12,7 +12,7 @@
         "Now Google opens the page in a real browser, the way a visitor on a phone sees it, and the office keeps the picture. One is taken just before each change and one just after it goes live. For a change that waits for approval, the \"after\" picture is taken a minute after it is approved.",
         "The IT Manager gets both pictures back straight after each live change. He compares them: is the change there, in the right place and language, and is nothing else broken? If not, he puts the change back himself and either fixes it or says what went wrong.",
         "A picture never stops a change. If one cannot be taken (Google is busy, or the page is not public, like a blog draft), the reason is written on the change instead.",
-        "Pictures of changes are kept. Pictures the IT Manager takes only to look at a page are cleared after three days."
+        "Pictures of changes are kept for good. When the IT Manager only looks at a page, the office keeps the latest picture of that page and replaces it when he looks again."
     ],
     "guide": [
         "Open \"Website work\" in the menu at the top.",
