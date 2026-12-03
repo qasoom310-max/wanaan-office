@@ -24,6 +24,7 @@ class WebsiteController extends Controller
     public function index(Request $request, Team $team, WordPressClient $wp, WebsiteWork $work): View
     {
         $user = $request->user();
+        $this->onlyOwnerAndApprovers($request);
         $jobs = WebJob::with(['user', 'changes'])->orderByDesc('id')->limit(200)->get();
         $talk = Message::with('user')->whereIn('channel', $jobs->map->channel())->whereNull('owner_id')->orderBy('id')->get()->groupBy('channel');
 
@@ -48,6 +49,7 @@ class WebsiteController extends Controller
     /** A person asks for website work. */
     public function store(Request $request, WebsiteWork $work): RedirectResponse
     {
+        $this->onlyOwnerAndApprovers($request);
         $data = $request->validate([
             'title' => ['required', 'string', 'max:200'],
             'details' => ['required', 'string', 'max:4000'],
@@ -86,6 +88,7 @@ class WebsiteController extends Controller
     /** The person who asked changes a refused request; it goes back to the IT Manager. */
     public function change(Request $request, WebJob $job, WebsiteWork $work): RedirectResponse
     {
+        $this->onlyOwnerAndApprovers($request);
         abort_unless($job->user_id === $request->user()->id || $request->user()->isOwner(), 403);
         if ($job->status !== 'refused') {
             return back()->withErrors(['job' => 'This request is not waiting to be changed.']);
@@ -99,6 +102,7 @@ class WebsiteController extends Controller
 
     public function drop(Request $request, WebJob $job, WebsiteWork $work): RedirectResponse
     {
+        $this->onlyOwnerAndApprovers($request);
         abort_unless($job->user_id === $request->user()->id || $request->user()->isOwner(), 403);
         if (! in_array($job->status, ['refused', 'owner'], true)) {
             return back()->withErrors(['job' => 'Only a refused request can be dropped.']);
@@ -191,6 +195,12 @@ class WebsiteController extends Controller
 
     private function mayTalk(Request $request, WebJob $job): void
     {
-        abort_unless($request->user()->isOwner() || WebsiteWork::mayApprove($request->user()) || $job->user_id === $request->user()->id, 403);
+        $this->onlyOwnerAndApprovers($request);
+    }
+
+    /** For now (owner, 2026-12-03) only the owner and the approvers (Mohmd) see website work. */
+    private function onlyOwnerAndApprovers(Request $request): void
+    {
+        abort_unless(WebsiteWork::mayApprove($request->user()), 403);
     }
 }

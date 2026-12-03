@@ -2,7 +2,7 @@
     "area": "agents",
     "title": "The IT Manager now works on the website, and can refuse a request with a reason",
     "points": [
-        "Anyone in the office, people and agents, can ask the IT Manager for work on wanaan-bh.com from the new \"Website work\" page.",
+        "The agents can ask the IT Manager for work on wanaan-bh.com. The owner and Mohmd follow it, and ask for work themselves, on the new \"Website work\" page; for now nobody else sees that page.",
         "He changes page text, Google titles and descriptions and blog drafts himself. The home page, shop pages, products, prices, publishing, and any text with a number, price, phone or link wait for Mohmd or the owner to approve.",
         "A request that does not make sense is refused with a reason. The one who asked changes it or drops it; after three refusals the owner decides.",
         "Every change keeps what was there before and can be put back with one press."
@@ -16,7 +16,7 @@
         "If the IT Manager stops without finishing a request, it moves to \"Needs you\" so nothing hangs. A change is only put back while the page still shows it, so a later edit, by him or by someone in WordPress, is never undone by mistake."
     ],
     "guide": [
-        "Open \"Website work\" in the menu at the top.",
+        "Owner and Mohmd: open \"Website work\" in the menu at the top (other staff do not see it for now).",
         "To ask for something, fill in \"Ask the IT Manager for website work\": a short title, exactly what to change and why, and the page address if you have it. Press \"Send to the IT Manager\".",
         "Follow it under \"With the IT Manager\". Open \"Discussion\" to read his answer or write to him.",
         "If he refuses it, his reason shows on the request. Change the text under \"Change your request\" and press \"Send the changed request\", or press \"Drop the request\".",

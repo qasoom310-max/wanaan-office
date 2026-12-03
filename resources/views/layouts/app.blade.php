@@ -40,8 +40,10 @@
                 <a href="{{ route('ideas') }}" @if(request()->routeIs('ideas')) aria-current="page" @endif>IT board @if($waitingIdeas)<span class="n">{{ $waitingIdeas }}</span>@endif</a>
                 @php $planWaiting = \App\Models\PlanPage::where('status', 'planned')->count(); @endphp
                 <a href="{{ route('plan') }}" @if(request()->routeIs('plan')) aria-current="page" @endif>Website plan @if($planWaiting)<span class="n">{{ $planWaiting }}</span>@endif</a>
-                @php $webWaiting = \App\Models\WebChange::where('status', 'waiting')->count() + \App\Models\WebJob::where('status', 'owner')->count(); @endphp
-                <a href="{{ route('website') }}" @if(request()->routeIs('website*')) aria-current="page" @endif>Website work @if($webWaiting)<span class="n">{{ $webWaiting }}</span>@endif</a>
+                @if (\App\Office\Website\WebsiteWork::mayApprove(auth()->user()))
+                    @php $webWaiting = \App\Models\WebChange::where('status', 'waiting')->count() + \App\Models\WebJob::where('status', 'owner')->count(); @endphp
+                    <a href="{{ route('website') }}" @if(request()->routeIs('website*')) aria-current="page" @endif>Website work @if($webWaiting)<span class="n">{{ $webWaiting }}</span>@endif</a>
+                @endif
                 <a href="{{ route('reports') }}" @if(request()->routeIs('reports*')) aria-current="page" @endif>Monthly reports</a>
                 @can('owner')
                     <a href="{{ route('users') }}" @if(request()->routeIs('users')) aria-current="page" @endif>Users</a>

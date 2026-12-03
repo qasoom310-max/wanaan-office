@@ -200,9 +200,24 @@ class WebsiteWorkTest extends TestCase
         $this->assertStringContainsString('The owner decided on this request', $this->model->lastInstructions);
     }
 
-    public function test_a_person_asks_on_the_page_changes_a_refused_request_and_a_live_change_can_be_put_back(): void
+    public function test_only_the_owner_and_approvers_see_website_work(): void
     {
         $staff = User::factory()->create();
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'Secret plan', 'details' => 'y']);
+
+        $this->actingAs($staff)->get(route('website'))->assertForbidden();
+        $this->actingAs($staff)->get(route('office'))->assertOk()->assertDontSee('Website work');
+        $this->actingAs($staff)->post(route('website.store'), ['title' => 'x', 'details' => 'y'])->assertForbidden();
+        $this->actingAs($staff)->post(route('website.reply', $job), ['body' => 'hi'])->assertForbidden();
+        $this->assertSame(1, WebJob::count());
+
+        $mohmd = User::factory()->create(['approves_website' => true]);
+        $this->actingAs($mohmd)->get(route('website'))->assertOk()->assertSee('Secret plan');
+    }
+
+    public function test_a_person_asks_on_the_page_changes_a_refused_request_and_a_live_change_can_be_put_back(): void
+    {
+        $staff = User::factory()->create(['approves_website' => true]);
         $this->model->answer = 'Which page do you mean?';
         $this->model->useTools = [['website_refuse', ['reason' => 'Which page?']]];
         $this->actingAs($staff)->post(route('website.store'), ['title' => 'Fix the title', 'details' => 'Say transfer.'])->assertSessionHas('status');
@@ -226,7 +241,7 @@ class WebsiteWorkTest extends TestCase
         $this->assertSame(['title' => 'Old title'], $change->before);
 
         $owner = User::factory()->owner()->create();
-        $this->actingAs($staff)->post(route('website.undo', $change))->assertForbidden();
+        $this->actingAs(User::factory()->create())->post(route('website.undo', $change))->assertForbidden();
         $this->actingAs($owner)->post(route('website.undo', $change))->assertSessionHas('status');
         $this->assertSame('undone', $change->fresh()->status);
         $last = Http::recorded(fn (Request $r) => str_ends_with((string) parse_url($r->url(), PHP_URL_PATH), 'item/10/seo'))->last()[0];
