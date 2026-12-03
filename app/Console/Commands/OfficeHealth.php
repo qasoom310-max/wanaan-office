@@ -29,6 +29,7 @@ class OfficeHealth extends Command
         $wp = app(WordPressClient::class);
         $this->line('Website: '.($wp->isConnected() ? 'connected' : 'NOT connected').', pictures: '.(PageShot::ready() ? 'on' : 'off').', people marked to approve website changes: '.User::where('approves_website', true)->count());
         $this->line('Email: mailer '.config('mail.default').', server '.(config('mail.mailers.smtp.host') ?: '—').', from '.(config('mail.from.address') ?: '—').', approvers with an email: '.User::where('approves_website', true)->whereNotNull('email')->count().', owners with an email: '.User::where('is_owner', true)->whereNotNull('email')->count());
+        $this->line('Timer last beat: '.(Setting::read(Tick::LAST) ?? 'never').' (now '.now()->toIso8601String().')');
         $owners = User::where('is_owner', true)->whereNull('disabled_at')->orderBy('id')->get();
         $this->line('Owners active: '.$owners->count().', of them the boss (My desk, managers room): '.$owners->filter(fn (User $u): bool => $u->isBoss())->count().', the first owner is the boss: '.(($owners->first()?->isBoss() ?? false) ? 'yes' : 'NO'));
         $team = app(Team::class);
