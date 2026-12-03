@@ -31,6 +31,9 @@ class OfficeHealth extends Command
         $this->line('Email: mailer '.config('mail.default').', server '.(config('mail.mailers.smtp.host') ?: '—').', from '.(config('mail.from.address') ?: '—').', approvers with an email: '.User::where('approves_website', true)->whereNotNull('email')->count().', owners with an email: '.User::where('is_owner', true)->whereNotNull('email')->count());
         $log = storage_path('logs/tick.log');
         $this->line('Timer log (last lines): '.(is_file($log) ? str_replace("\n", ' | ', trim(implode('', array_slice(file($log) ?: [], -4)))) : 'none'));
+        $cronPhp = (string) Setting::read('cron_php');
+        $works = $cronPhp !== '' && is_executable($cronPhp) ? trim((string) shell_exec(escapeshellarg($cronPhp).' -r "echo PHP_VERSION, \' \', PHP_SAPI;" 2>&1')) : 'missing';
+        $this->line('Timer line PHP (from Settings): '.($cronPhp === '' ? 'Settings not opened yet' : $works).'; this CLI: '.PHP_VERSION.' '.PHP_SAPI.'; app folder exists: '.(is_dir(base_path()) ? 'yes' : 'no'));
         $this->line('Timer last beat: '.(Setting::read(Tick::LAST) ?? 'never').' (now '.now()->toIso8601String().')');
         $owners = User::where('is_owner', true)->whereNull('disabled_at')->orderBy('id')->get();
         $this->line('Owners active: '.$owners->count().', of them the boss (My desk, managers room): '.$owners->filter(fn (User $u): bool => $u->isBoss())->count().', the first owner is the boss: '.(($owners->first()?->isBoss() ?? false) ? 'yes' : 'NO'));

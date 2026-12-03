@@ -23,6 +23,8 @@ class SettingsController extends Controller
     public function edit(AgentModel $model, ErpClient $erp, SeoClient $seo, Spending $spending, Team $team, WordPressClient $wp): View
     {
         $key = Setting::read(Setting::ANTHROPIC_API_KEY);
+        // Kept so the health check can test the timer line it shows (never printed there).
+        Setting::write('cron_php', PHP_BINDIR.'/php');
 
         return view('settings.edit', [
             'spending' => $spending,
