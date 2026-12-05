@@ -35,6 +35,38 @@
         <p class="desk-status {{ $waitingCount ? 'busy' : '' }}" role="status">@if($waitingCount)<b>{{ $waitingCount }} {{ \Illuminate\Support\Str::plural('change', $waitingCount) }}</b> waiting for a check @else Nothing waits for a check. @endif</p>
     </div>
 
+    @if ($seoWeek !== [])
+        @php($counts = collect($seoWeek)->countBy('state'))
+        <section class="panel seo-week" aria-labelledby="seo-week-h">
+            <h2 id="seo-week-h" class="board-h" style="margin:0">SEO this week</h2>
+            <p class="seo-week-counts">
+                <span>✅ {{ $counts['done'] ?? 0 }} done</span>
+                <span>⏳ {{ $counts['working'] ?? 0 }} working</span>
+                <span>🕒 {{ $counts['waiting'] ?? 0 }} waiting</span>
+                <span>👷 {{ $counts['mohmd'] ?? 0 }} with Mohmd</span>
+                @if ($counts['check'] ?? 0)<span>👀 {{ $counts['check'] }} to check</span>@endif
+                @if ($counts['you'] ?? 0)<span>❗ {{ $counts['you'] }} need you</span>@endif
+            </p>
+            <ul class="seo-week-list">
+                @foreach ($seoWeek as $row)
+                    @php($job = $row['job'])
+                    @php($change = $row['change'])
+                    <li>
+                        <span class="seo-week-state" title="{{ $row['label'] }}">{{ $row['icon'] }}</span>
+                        <a href="#job-{{ $job->id }}" class="seo-week-title">{{ \Illuminate\Support\Str::after($job->title, 'SEO: ') }}</a>
+                        <span class="muted seo-week-label">{{ $row['label'] }}@if($row['state'] === 'mohmd' && $job->handed_at) since {{ $job->handed_at->timezone('Asia/Bahrain')->format('D j M') }}@endif</span>
+                        <span class="seo-week-links">
+                            @php($page = $change?->wp_link ?: $job->page)
+                            @if ($page && preg_match('~^https?://~i', $page))<a href="{{ $page }}" target="_blank" rel="noopener">page</a>@endif
+                            @if ($change?->before_shot)<a href="{{ route('website.shot', [$change, 'before']) }}" target="_blank" rel="noopener">before</a>@endif
+                            @if ($change?->after_shot)<a href="{{ route('website.shot', [$change, 'after']) }}" target="_blank" rel="noopener">after</a>@endif
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     @unless ($connected)
         <div class="flash" role="status">The website is not connected yet, so the IT Manager cannot change it. @can('owner')Connect it in <a href="{{ route('settings') }}#website">Settings</a>.@endcan</div>
     @endunless

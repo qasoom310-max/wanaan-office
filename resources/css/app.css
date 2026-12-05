@@ -325,3 +325,12 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 .ask-web > summary::-webkit-details-marker { display: none; }
 .btn:active { transform: scale(.97); }
 .btn { transition: transform .12s ease-out; }
+
+/* SEO this week: one line per task at the top of Website work (owner, 2026-12-05). */
+.seo-week { display: grid; gap: 8px; margin-bottom: 16px; }
+.seo-week-counts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font-weight: 600; }
+.seo-week-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.seo-week-list li { display: grid; grid-template-columns: 1.5em minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+.seo-week-title { overflow-wrap: anywhere; }
+.seo-week-label { grid-column: 2; font-size: 12px; }
+.seo-week-links { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: 10px; font-size: 13px; white-space: nowrap; }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\PictureWebChange;
+use App\Models\AgentRun;
 use App\Models\Message;
 use App\Models\WebChange;
 use App\Models\WebJob;
@@ -47,6 +48,7 @@ class WebsiteController extends Controller
             ],
             'talk' => $talk,
             'liveToday' => $work->liveToday(),
+            'seoWeek' => $this->seoWeek(),
         ]);
     }
 
@@ -116,6 +118,34 @@ class WebsiteController extends Controller
         $job->update(['status' => 'dropped', 'finished_at' => now()]);
 
         return back()->with('status', 'Dropped.');
+    }
+
+    /**
+     * This week's SEO tasks in one line each, for the box at the top of the page (owner,
+     * 2026-12-05: "I will not read all of this"): where each one is, its page, and the
+     * pictures of its last live change.
+     *
+     * @return list<array{job: WebJob, state: string, icon: string, label: string, change: ?WebChange}>
+     */
+    private function seoWeek(): array
+    {
+        $jobs = WebJob::with('changes')->whereNotNull('seo_key')->where('created_at', '>=', now()->subDays(7))->orderBy('id')->get();
+        $working = AgentRun::whereIn('channel', $jobs->map->channel())->where('status', AgentRun::WORKING)->pluck('channel')->all();
+
+        return $jobs->map(function (WebJob $job) use ($working): array {
+            [$state, $icon, $label] = match (true) {
+                $job->status === 'done' => ['done', '✅', 'Done'],
+                $job->status === 'dropped' => ['done', '➖', 'Not needed'],
+                $job->status === 'mohmd' => ['mohmd', '👷', 'With Mohmd'],
+                $job->status === 'waiting' => ['check', '👀', 'Waiting for a check'],
+                in_array($job->status, ['owner', 'refused'], true) => ['you', '❗', 'Needs you'],
+                in_array($job->channel(), $working, true) => ['working', '⏳', 'Working now'],
+                default => ['waiting', '🕒', 'Waiting its turn'],
+            };
+            $change = $job->changes->where('status', 'applied')->sortByDesc('id')->first() ?? $job->changes->sortByDesc('id')->first();
+
+            return ['job' => $job, 'state' => $state, 'icon' => $icon, 'label' => $label, 'change' => $change];
+        })->all();
     }
 
     /** Mohmd (or the owner) finished a request handed to him; its SEO task is marked done. */

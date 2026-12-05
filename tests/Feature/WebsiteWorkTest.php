@@ -734,6 +734,23 @@ class WebsiteWorkTest extends TestCase
         $this->assertSame('mohmd', $other->fresh()->status);
     }
 
+    public function test_the_page_opens_with_one_line_per_seo_task_this_week(): void
+    {
+        $owner = User::factory()->owner()->create();
+        $done = WebJob::create(['agent' => 'mkt', 'title' => 'SEO: Give 4 pages a title', 'details' => 'x', 'seo_key' => 'check:missing_title', 'seo_project' => 1, 'status' => 'done', 'page' => 'https://www.site.test/airport/']);
+        $change = WebChange::create(['web_job_id' => $done->id, 'kind' => 'seo', 'wp_id' => 10, 'wp_link' => 'https://www.site.test/airport/', 'status' => 'applied', 'before_shot' => 'shots/b.png', 'after_shot' => 'shots/a.png', 'after' => ['title' => 'New']]);
+        WebJob::create(['agent' => 'mkt', 'title' => 'SEO: Fix broken links', 'details' => 'x', 'seo_key' => 'check:broken_links', 'seo_project' => 1, 'status' => 'mohmd', 'handed_at' => now()]);
+        $working = WebJob::create(['agent' => 'mkt', 'title' => 'SEO: Add a main heading', 'details' => 'x', 'seo_key' => 'check:no_h1', 'seo_project' => 1]);
+        AgentRun::create(['agent' => 'it', 'channel' => $working->channel(), 'status' => AgentRun::WORKING]);
+        WebJob::create(['agent' => 'mkt', 'title' => 'Not from SEO', 'details' => 'x']);
+
+        $this->actingAs($owner)->get(route('website'))->assertOk()
+            ->assertSeeInOrder(['SEO this week', '✅ 1 done', '⏳ 1 working', '🕒 0 waiting', '👷 1 with Mohmd'])
+            ->assertSeeInOrder(['Give 4 pages a title', 'Done', route('website.shot', [$change, 'before']), route('website.shot', [$change, 'after'])], false)
+            ->assertSeeInOrder(['Fix broken links', 'With Mohmd since'])
+            ->assertSeeInOrder(['Add a main heading', 'Working now']);
+    }
+
     public function test_seo_requests_do_not_use_up_the_marketing_managers_own_open_requests(): void
     {
         foreach (range(1, WebsiteTools::OPEN_PER_MANAGER) as $i) {
