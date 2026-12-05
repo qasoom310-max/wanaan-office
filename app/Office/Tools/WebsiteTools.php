@@ -342,8 +342,29 @@ class WebsiteTools
                         $in['summary'] .= "\n({$failed} change(s) could not be made.)";
                     }
                     $job->update(['result' => mb_substr(trim((string) ($in['summary'] ?? '')), 0, 3000), 'status' => $waiting > 0 ? 'waiting' : 'done', 'finished_at' => $waiting > 0 ? null : now()]);
+                    if ($waiting === 0) {
+                        $this->work->closeSeoTask($job);
+                    }
 
                     return $waiting > 0 ? "Finished; {$waiting} change(s) wait for Mohmd or the owner." : 'Finished and marked done.';
+                }),
+            new AgentTool('website_to_mohmd', 'Hand this request to Mohmd, the person who builds the website, when it is too big for you: it would cost more than $'.number_format(WebsiteWork::jobBudget(), 0).' of your work, or needs what your tools cannot do (layout or design, building a new page, speed, redirects, broken links, sitemap, robots, plugins, the theme, code or the server). Decide early, after reading the page, before spending on it. Write a brief Mohmd can follow without asking: the page(s), what is wrong now, exactly what to do, why, and how to check it is fixed. You have $'.number_format($this->work->budgetLeft($job), 2).' left on this request.',
+                ['type' => 'object', 'properties' => ['brief' => ['type' => 'string', 'description' => 'Pages, what is wrong, what to do, why, how to check it.']], 'required' => ['brief']],
+                fn (): string => 'Handing the request to Mohmd',
+                function (array $in) use ($job): string {
+                    $job->refresh();
+                    if ($job->status !== 'new') {
+                        return 'This request is no longer with you ('.(WebJob::STATUSES[$job->status] ?? $job->status).').';
+                    }
+                    $brief = trim((string) ($in['brief'] ?? ''));
+                    if (mb_strlen($brief) < 40) {
+                        return 'Not handed: write Mohmd a real brief (the page, what to do, why, how to check).';
+                    }
+                    $done = $this->work->doneSoFar($job);
+
+                    return $this->work->handToMohmd($job, $brief.($done !== '' ? "\n\nAlready done by the IT Manager:\n{$done}" : ''))
+                        ? 'Handed to Mohmd; he is emailed and it shows under "With Mohmd" on the Website work page. Stop working on it.'
+                        : 'Not handed: the request is no longer with you.';
                 }),
             new AgentTool('website_to_owner', 'Hand this request to the owner when only the owner can decide it (money, prices not given, a rule, something risky). Say what the owner must decide.',
                 ['type' => 'object', 'properties' => ['question' => ['type' => 'string']], 'required' => ['question']],
@@ -409,10 +430,11 @@ class WebsiteTools
                         return 'Not asked: give a title and the details.';
                     }
                     $open = config("office.agents.{$agent}.manager") ? self::OPEN_PER_MANAGER : self::OPEN_PER_AGENT;
-                    if (WebJob::where('agent', $agent)->whereIn('status', ['new', 'refused', 'owner', 'waiting'])->count() >= $open) {
+                    // The Monday SEO requests are filed in the Marketing Manager's name but do not use up his own.
+                    if (WebJob::where('agent', $agent)->whereNull('seo_key')->whereIn('status', WebJob::OPEN)->count() >= $open) {
                         return 'Not asked: you already have '.$open.' website requests open. Wait for them first (office_website_requests).';
                     }
-                    if (WebJob::where('agent', $agent)->where('title', $title)->whereIn('status', ['new', 'refused', 'owner', 'waiting'])->exists()) {
+                    if (WebJob::where('agent', $agent)->where('title', $title)->whereIn('status', WebJob::OPEN)->exists()) {
                         return 'Not asked: you already have this request open.';
                     }
                     $job = WebJob::create(['agent' => $agent, 'title' => $title, 'details' => $details, 'page' => mb_substr(trim((string) ($in['page'] ?? '')), 0, 500) ?: null]);

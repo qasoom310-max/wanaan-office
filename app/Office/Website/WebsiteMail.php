@@ -75,6 +75,30 @@ class WebsiteMail
         return $sent ? $count : 0;
     }
 
+    /** Requests handed to Mohmd that nobody told him about yet: one email with each brief. */
+    public function alertHanded(): int
+    {
+        $jobs = WebJob::where('status', 'mohmd')->whereNull('mohmd_alerted_at')->orderBy('id')->get();
+        if ($jobs->isEmpty()) {
+            return 0;
+        }
+        $to = $this->approvers();
+        $to = $to->isEmpty() ? $this->owners() : $to;
+        $count = $jobs->count();
+        $sent = $this->send($to, new OfficeMail(
+            $count === 1 ? 'Website work for you' : "{$count} website jobs for you",
+            ['The IT Manager handed '.($count === 1 ? 'a job' : 'jobs').' to you: too big for him, or not on his website. Each comes with what to do. When one is finished, press "Done" on Website work; the SEO system checks it again in 14 days.'],
+            $jobs->map(fn (WebJob $job): string => '#'.$job->id.' '.$job->title.': '.mb_substr(str_replace("\n", ' ', (string) $job->it_reason), 0, 400))->all(),
+            'Open Website work',
+            route('website'),
+        ));
+        if ($sent) {
+            WebJob::whereKey($jobs->pluck('id'))->update(['mohmd_alerted_at' => now()]);
+        }
+
+        return $sent ? $count : 0;
+    }
+
     /** Changes left waiting more than a day: the owner hears of them, once each. */
     public function alertOwner(): int
     {

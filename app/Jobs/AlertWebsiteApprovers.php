@@ -16,5 +16,6 @@ class AlertWebsiteApprovers implements ShouldQueue
     public function handle(WebsiteMail $mail): void
     {
         $mail->alertNew();
+        $mail->alertHanded();
     }
 }

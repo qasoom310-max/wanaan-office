@@ -298,7 +298,7 @@ class ConnectionsTest extends TestCase
     public function test_the_marketing_manager_stops_at_his_own_monthly_cap(): void
     {
         $spending = app(Spending::class);
-        $this->assertSame(30.0, $spending->agentCap('mkt'));
+        $this->assertSame(60.0, $spending->agentCap('mkt'));
         $this->assertNull($spending->agentCap('txt'));
 
         Setting::write('agent_budget_mkt', '0.000001');

@@ -5,8 +5,10 @@ namespace App\Jobs;
 use App\Models\AgentRun;
 use App\Models\Message;
 use App\Models\MessageRead;
+use App\Models\WebJob;
 use App\Office\AgentModel;
 use App\Office\AgentProblem;
+use App\Office\Channels;
 use App\Office\Instructions;
 use App\Office\Spending;
 use App\Office\Team;
@@ -94,6 +96,21 @@ class RunAgent implements ShouldQueue
             };
             if ($team->searchesWeb($run->agent)) {
                 $limits['web_search'] = true;
+            }
+            // A website request has its own budget (owner, 2026-12-05): what is left of it
+            // caps this turn, and with nothing left Mohmd takes it over without another turn.
+            $job = $run->agent === 'it' && ($jobId = Channels::webJobId($run->channel)) !== null ? WebJob::find($jobId) : null;
+            if ($job !== null && $job->status === 'new') {
+                $work = app(WebsiteWork::class);
+                $left = $work->budgetLeft($job);
+                if ($left <= 0) {
+                    $work->overBudget($job);
+                    $this->markRead();
+                    $run->update(['status' => AgentRun::DONE, 'step' => null, 'finished_at' => now()]);
+
+                    return;
+                }
+                $limits['max_cost'] = $left;
             }
             // Every agent may also ask a colleague (who may ask one more: see ColleagueTool).
             $tools = [...$team->toolsFor($run->agent, $run->channel, $run->owner_id), app(ColleagueTool::class)->for($run->agent, $run->channel, $run->owner_id)];

@@ -51,6 +51,9 @@ class FakeAgentModel implements AgentModel
     /** @var list<string> The shared system part of every call. */
     public array $systems = [];
 
+    /** Input tokens each call reports (raise it to make a turn expensive). */
+    public int $inputTokens = 120;
+
     /** @var array<string, mixed> Limits given on the last call. */
     public array $lastLimits = [];
 
@@ -95,6 +98,6 @@ class FakeAgentModel implements AgentModel
 
         $text = $this->answerWith !== null ? ($this->answerWith)($this->lastInstructions, $messages) : $this->answer;
 
-        return ['text' => $text, 'input_tokens' => 120, 'output_tokens' => 8];
+        return ['text' => $text, 'input_tokens' => $this->inputTokens, 'output_tokens' => 8];
     }
 }

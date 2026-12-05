@@ -11,7 +11,11 @@ use App\Models\WebChange;
 use App\Models\WebJob;
 use App\Models\WebPage;
 use App\Office\Channels;
+use App\Office\Seo\SeoClient;
+use App\Office\Spending;
 use App\Office\Team;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * The website work flow. The office, not the agent, decides what may go live by
@@ -38,7 +42,88 @@ class WebsiteWork
     /** Extra turns the IT Manager gets on one request while he keeps making progress. */
     public const CARRY_ONS = 4;
 
-    public function __construct(private WordPressClient $wp, private Team $team, private PageShot $shots) {}
+    /** The name a website task is taken in when it goes to Mohmd (as the SEO system shows it under "Mine"). */
+    public const MOHMD = 'Mohmd (IT)';
+
+    /** The name the IT Manager takes and closes SEO tasks in. */
+    public const IT_NAME = 'IT Manager';
+
+    public function __construct(private WordPressClient $wp, private Team $team, private PageShot $shots, private Spending $spending, private SeoClient $seo) {}
+
+    // ── What one request may cost (owner, 2026-12-05) ──
+
+    /** The most the IT Manager may spend on one request (USD) before it goes to Mohmd. */
+    public static function jobBudget(): float
+    {
+        return (float) config('office.website_job_budget', 10);
+    }
+
+    /** What the agents have spent on this request so far (USD, estimated from tokens). */
+    public function jobCost(WebJob $job): float
+    {
+        return $this->spending->forChannel($job->channel());
+    }
+
+    public function budgetLeft(WebJob $job): float
+    {
+        return max(0.0, self::jobBudget() - $this->jobCost($job));
+    }
+
+    /**
+     * Hand a request to Mohmd: too big for the IT Manager, over its budget, or not on his
+     * website. The brief says what Mohmd must do; changes already waiting stay for him to
+     * approve. Its SEO task is taken in Mohmd's name, with the brief on it.
+     */
+    public function handToMohmd(WebJob $job, string $brief): bool
+    {
+        $brief = mb_substr(trim($brief), 0, 3000);
+        if ($brief === '' || WebJob::whereKey($job->id)->where('status', 'new')->update(['status' => 'mohmd', 'it_reason' => $brief, 'handed_at' => now(), 'mohmd_alerted_at' => null]) !== 1) {
+            return false;
+        }
+        $job->refresh();
+        if ($job->isSeo()) {
+            try {
+                $this->seo->write('POST', 'tasks/take', ['key' => $job->seo_key, 'by' => self::MOHMD], $job->seo_project);
+                $this->seo->write('POST', 'tasks/note', ['key' => $job->seo_key, 'by' => self::IT_NAME, 'text' => mb_substr($brief, 0, 2000)], $job->seo_project);
+            } catch (Throwable $e) {
+                Log::warning('SEO task not moved to Mohmd', ['job' => $job->id, 'error' => $e->getMessage()]);
+            }
+        }
+        AlertWebsiteApprovers::dispatchAfterResponse();
+
+        return true;
+    }
+
+    /** A request from the SEO week is finished: its task is marked done (the SEO system checks it in 14 days). */
+    public function closeSeoTask(WebJob $job, string $by = self::IT_NAME): void
+    {
+        if (! $job->isSeo()) {
+            return;
+        }
+        try {
+            $this->seo->write('POST', 'tasks/done', ['key' => $job->seo_key, 'by' => $by], $job->seo_project);
+        } catch (Throwable $e) {
+            Log::warning('SEO task not closed', ['job' => $job->id, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /** What the IT Manager did on a request so far, one line per change, for a brief or a carry-on. */
+    public function doneSoFar(WebJob $job): string
+    {
+        return $job->changes()->oldest('id')->get()->map(fn (WebChange $change): string => '- '.$change->kind.' on "'.($change->wp_title ?? '?').'"'
+            .($change->wp_link ? ' ('.$change->wp_link.')' : '').': '.$change->status
+            .($change->kind === 'seo' ? ' '.json_encode($change->after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : ''))->implode("\n");
+    }
+
+    /** The budget is used: the office hands the request to Mohmd itself, with what is done and what is left. */
+    public function overBudget(WebJob $job, string $said = ''): void
+    {
+        $done = $this->doneSoFar($job);
+        $this->handToMohmd($job, 'The IT Manager used this request\'s $'.number_format(self::jobBudget(), 0).' AI budget before finishing, so it is yours.'
+            ."\n\nThe request: {$job->title}"
+            .($done !== '' ? "\n\nAlready done:\n{$done}" : "\n\nNothing was changed on the website yet.")
+            .(trim($said) !== '' ? "\n\nThe IT Manager's last words: ".mb_substr(trim($said), 0, 1200) : ''));
+    }
 
     /**
      * The reason a change must wait for a person, or null when it may go live now.
@@ -296,6 +381,7 @@ class WebsiteWork
         }
         if ($job->status === 'waiting' && ! $job->changes()->whereIn('status', ['waiting', 'applying'])->exists()) {
             $job->update(['status' => 'done', 'finished_at' => now()]);
+            $this->closeSeoTask($job);
         }
     }
 
@@ -305,9 +391,9 @@ class WebsiteWork
      * A message in the request's discussion, then the IT Manager works on it. When he
      * is already working on this request, the message is only saved: no second run.
      */
-    public function toIt(WebJob $job, string $body, ?User $from = null): void
+    public function toIt(WebJob $job, string $body, ?User $from = null, bool $queued = false): void
     {
-        $this->post($job, $body, $from, 'it');
+        $this->post($job, $body, $from, 'it', $queued);
     }
 
     /** The IT Manager's reason goes to the agent who asked, who rethinks the request. */
@@ -318,13 +404,27 @@ class WebsiteWork
         }
     }
 
-    private function post(WebJob $job, string $body, ?User $from, string $agent): void
+    /**
+     * @param  bool  $queued  only line the turn up; the office timer starts it (office:tick),
+     *                        so a batch of requests (the SEO week) runs one after the other
+     *                        instead of all inside the command that filed them
+     */
+    private function post(WebJob $job, string $body, ?User $from, string $agent, bool $queued = false): void
     {
         $message = Message::create(['channel' => $job->channel(), 'owner_id' => null, 'user_id' => $from?->id, 'body' => $body]);
 
         $busy = AgentRun::where('channel', $job->channel())->where('agent', $agent)
             ->whereIn('status', [AgentRun::WAITING, AgentRun::WORKING])->exists();
         if ($busy) {
+            return;
+        }
+
+        if ($queued) {
+            AgentRun::create([
+                'agent' => $agent, 'channel' => $job->channel(), 'owner_id' => null, 'message_id' => $message->id,
+                'status' => AgentRun::WAITING, 'step' => 'Waiting for their turn', 'heartbeat_at' => now(),
+            ]);
+
             return;
         }
 
@@ -340,10 +440,14 @@ class WebsiteWork
     }
 
     /** The first message of a new job, written by whoever asked (labelled as them). */
-    public function start(WebJob $job): void
+    public function start(WebJob $job, bool $queued = false): void
     {
-        $from = $job->agent !== null && $this->team->exists($job->agent) ? 'Website request from '.$this->team->label($job->agent).' (an agent)' : 'Website request';
-        $this->toIt($job, "{$from}.\n\nRequest: {$job->title}\n\nDetails: {$job->details}".($job->page ? "\n\nPage: {$job->page}" : ''), $job->user);
+        $from = match (true) {
+            $job->isSeo() => 'Website request from the SEO system (Monday SEO week), filed for the Marketing Manager',
+            $job->agent !== null && $this->team->exists($job->agent) => 'Website request from '.$this->team->label($job->agent).' (an agent)',
+            default => 'Website request',
+        };
+        $this->toIt($job, "{$from}.\n\nRequest: {$job->title}\n\nDetails: {$job->details}".($job->page ? "\n\nPage: {$job->page}" : ''), $job->user, $queued);
     }
 
     /**
@@ -363,12 +467,17 @@ class WebsiteWork
             return;
         }
 
+        // The request's budget is used: Mohmd takes over, no more turns.
+        if ($this->budgetLeft($job) <= 0) {
+            $this->overBudget($job, $said);
+
+            return;
+        }
+
         $madeProgress = $run->created_at !== null && $job->changes()->where('created_at', '>=', $run->created_at)->exists();
         if ($madeProgress && $job->carry_ons < self::CARRY_ONS
             && WebJob::whereKey($job->id)->where('status', 'new')->where('carry_ons', $job->carry_ons)->update(['carry_ons' => $job->carry_ons + 1]) === 1) {
-            $done = $job->changes()->oldest('id')->get()->map(fn (WebChange $change): string => '- '.$change->kind.' on "'.($change->wp_title ?? '?').'"'
-                .($change->wp_link ? ' ('.$change->wp_link.')' : '').': '.$change->status
-                .($change->kind === 'seo' ? ' '.json_encode($change->after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : ''))->implode("\n");
+            $done = $this->doneSoFar($job);
             $this->toIt($job, 'Carry on with this request (turn '.($job->carry_ons + 2).'). Already done on it, do not repeat it:'."\n".$done
                 ."\n\nDo what is left, then finish with website_finish. If something cannot be done, say so in website_finish.");
 

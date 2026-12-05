@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\SeoWeek;
+use App\Jobs\RunAgent;
+use App\Mail\OfficeMail;
 use App\Models\AgentRun;
 use App\Models\Message;
 use App\Models\Setting;
@@ -10,14 +13,18 @@ use App\Models\WebChange;
 use App\Models\WebJob;
 use App\Models\WebPage;
 use App\Office\AgentModel;
+use App\Office\Seo\SeoClient;
 use App\Office\Team;
 use App\Office\Tools\AgentTool;
+use App\Office\Tools\WebsiteTools;
 use App\Office\Website\PageShot;
 use App\Office\Website\WebsiteWork;
 use App\Office\Website\WordPressClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\Fakes\FakeAgentModel;
 use Tests\TestCase;
@@ -38,6 +45,9 @@ class WebsiteWorkTest extends TestCase
 
     private int $pageHeight = 2000;
 
+    /** @var array<int, list<array<string, mixed>>> The SEO system's recommendations, per project. */
+    private array $seoRecommendations = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -57,6 +67,18 @@ class WebsiteWorkTest extends TestCase
         ];
 
         Http::fake(function (Request $request) {
+            // The SEO system: project 1 is this website, project 2 another one.
+            if (str_starts_with($request->url(), 'https://seo.test/')) {
+                $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+                return match (true) {
+                    str_ends_with($path, '/projects') => Http::response(['data' => [['id' => 1, 'website' => 'https://site.test'], ['id' => 2, 'website' => 'https://bahrainhands.test']]]),
+                    preg_match('~/projects/(\d+)/recommendations$~', $path, $p) === 1 => Http::response(['data' => $this->seoRecommendations[(int) $p[1]] ?? []]),
+                    str_ends_with($path, '/google') => Http::response(['data' => [['url' => 'https://www.site.test/airport/', 'clicks' => 4, 'impressions' => 900, 'position' => 11.2]]]),
+                    str_contains($path, '/tasks/') => Http::response(['status' => 'taken']),
+                    default => Http::response([], 404),
+                };
+            }
             if (str_contains($request->url(), 'pagespeedonline')) {
                 $this->pictured[] = (string) $request->data()['url'];
 
@@ -574,5 +596,152 @@ class WebsiteWorkTest extends TestCase
         $this->assertStringContainsString('the BOTTOM of the page: pieces 3–8 of 8', $bottom[0]['text']);
         $this->assertCount(6, array_filter($bottom, fn (array $b): bool => $b['type'] === 'image'));
         $this->assertCount(1, $this->pictured); // the bottom came from the same picture
+    }
+
+    // ── SEO tasks to the IT Manager, big ones on to Mohmd (owner, 2026-12-05) ──
+
+    private function connectSeo(string $projects = '1'): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Setting::write(SeoClient::WRITE_PROJECT, $projects);
+    }
+
+    /** @return Collection<int, Request> */
+    private function seoTasks(string $action): Collection
+    {
+        return collect(Http::recorded())->map(fn (array $pair) => $pair[0])
+            ->filter(fn (Request $r): bool => str_starts_with($r->url(), 'https://seo.test/') && str_ends_with($r->url(), '/tasks/'.$action))->values();
+    }
+
+    private function seoJob(): WebJob
+    {
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'SEO: Fix 1 link that leads to an error page', 'details' => 'The link on the airport page is broken.', 'seo_key' => 'check:broken_links', 'seo_project' => 1]);
+        app(WebsiteWork::class)->start($job);
+
+        return $job;
+    }
+
+    public function test_monday_files_website_tasks_with_the_it_manager_with_everything_he_needs(): void
+    {
+        $this->connectSeo('1,2');
+        $this->seoRecommendations = [
+            1 => [
+                ['key' => 'check:broken_links', 'title' => 'Fix 1 link that leads to an error page', 'why' => 'Visitors hit a dead end.', 'for' => 'website', 'effort' => '30 minutes', 'importance' => 96, 'count' => 1, 'items' => ['https://www.site.test/airport/ links to https://www.site.test/old/ (404)'], 'task' => null],
+                ['key' => 'check:no_h1', 'title' => 'Add a main heading', 'for' => 'website', 'items' => [], 'task' => ['status' => 'taken']],
+                ['key' => 'check:missing_description', 'title' => 'Write a description', 'for' => 'writer', 'items' => [], 'task' => null],
+            ],
+            2 => [['key' => 'check:slow_pages', 'title' => 'Speed up 3 pages', 'why' => 'Phones wait.', 'for' => 'website', 'effort' => 'A few days', 'importance' => 90, 'count' => 3, 'items' => ['https://bahrainhands.test/shop/'], 'task' => null]],
+        ];
+
+        $this->artisan('office:seo-week --skip-agent')
+            ->expectsOutputToContain('Project 1: 1 website tasks to the IT Manager, 0 straight to Mohmd (IT).')
+            ->expectsOutputToContain('Project 2: 0 website tasks to the IT Manager, 1 straight to Mohmd (IT).')
+            ->assertSuccessful();
+
+        // Our website: a request to the IT Manager, with the page's id, live title and Google numbers in it.
+        $ours = WebJob::where('seo_project', 1)->sole();
+        $this->assertSame(['new', 'check:broken_links', 'mkt'], [$ours->status, $ours->seo_key, $ours->agent]);
+        $this->assertStringContainsString('WordPress id 10', $ours->details);
+        $this->assertStringContainsString('Google title now: "Old title"', $ours->details);
+        $this->assertStringContainsString('4 clicks, shown 900 times, position 11.2', $ours->details);
+        $this->assertSame('https://www.site.test/airport/', $ours->page);
+        // Lined up, not run inside the command: the office timer runs the turns one by one.
+        $this->assertSame(0, $this->model->calls);
+        $this->assertSame(AgentRun::WAITING, AgentRun::where('channel', $ours->channel())->sole()->status);
+
+        // Another website: straight to Mohmd, no AI spent.
+        $theirs = WebJob::where('seo_project', 2)->sole();
+        $this->assertSame('mohmd', $theirs->status);
+        $this->assertStringContainsString('which the IT Manager cannot change', $theirs->it_reason);
+        $this->assertSame(['IT Manager', 'Mohmd (IT)'], $this->seoTasks('take')->map(fn (Request $r): string => $r['by'])->all());
+
+        // Run again the same week: nothing is filed twice.
+        $this->artisan('office:seo-week --skip-agent')->assertSuccessful();
+        $this->assertSame(2, WebJob::count());
+
+        // The timer starts the waiting turn.
+        $this->travel(2)->minutes();
+        $this->model->useTools = [['website_finish', ['summary' => 'Fixed the link.']]];
+        RunAgent::resumeUnclaimed();
+        $this->assertSame('done', $ours->fresh()->status);
+        $this->assertSame(['IT Manager'], $this->seoTasks('done')->map(fn (Request $r): string => $r['by'])->all());
+    }
+
+    public function test_monday_files_at_most_ten_website_tasks_a_week(): void
+    {
+        $this->connectSeo();
+        $this->seoRecommendations = [1 => array_map(fn (int $i): array => ['key' => "check:rule_{$i}", 'title' => "Task {$i}", 'for' => 'website', 'items' => [], 'task' => null], range(1, 12))];
+
+        $this->artisan('office:seo-week --skip-agent')->assertSuccessful();
+
+        $this->assertSame(SeoWeek::WEEKLY, WebJob::count());
+        $this->assertSame('check:rule_10', WebJob::latest('id')->first()->seo_key, 'Most important first: the list comes ordered.');
+    }
+
+    public function test_the_it_manager_hands_a_big_job_to_mohmd_who_is_emailed_and_marks_it_done(): void
+    {
+        Mail::fake();
+        $this->connectSeo();
+        $mohmd = User::factory()->create(['approves_website' => true]);
+        $this->model->useTools = [['website_to_mohmd', ['brief' => 'https://www.site.test/airport/ links to /old/ which is gone. Redirect /old/ to /airport/ in Rank Math, then check the link opens.']]];
+
+        $job = $this->seoJob();
+        $this->app->terminate();
+        $this->assertContains('website_to_mohmd', $this->model->offeredTools);
+
+        $job->refresh();
+        $this->assertSame('mohmd', $job->status);
+        $this->assertStringContainsString('Redirect /old/ to /airport/', $job->it_reason);
+        $this->assertSame(['Mohmd (IT)'], $this->seoTasks('take')->map(fn (Request $r): string => $r['by'])->all());
+        $this->assertCount(1, $this->seoTasks('note'));
+        Mail::assertSent(OfficeMail::class, fn (OfficeMail $mail): bool => $mail->hasTo($mohmd->email));
+        $this->assertNotNull($job->fresh()->mohmd_alerted_at);
+
+        $this->actingAs($mohmd)->get(route('website'))->assertOk()->assertSee('With Mohmd')->assertSee('Redirect /old/ to /airport/');
+        $this->actingAs($mohmd)->post(route('website.finished', $job), ['note' => 'Redirect added.'])->assertRedirect();
+        $this->assertSame('done', $job->fresh()->status);
+        $this->assertSame(['Mohmd (IT)'], $this->seoTasks('done')->map(fn (Request $r): string => $r['by'])->all());
+    }
+
+    public function test_a_request_that_reaches_its_budget_goes_to_mohmd_by_itself(): void
+    {
+        Mail::fake();
+        $this->connectSeo();
+        // One turn reads 3 million tokens: about $12, over the $10 a request may cost.
+        $this->model->inputTokens = 3_000_000;
+        $this->model->useTools = [['wp_set_seo', ['id' => 10, 'title' => 'Airport Transfer in Bahrain | Wanaan']]];
+        $this->model->answer = 'One title done, more to go.';
+
+        $job = $this->seoJob();
+        $this->app->terminate();
+
+        // The turn was capped at the request's budget, and no second turn was started.
+        $this->assertEqualsWithDelta(10.0, $this->model->lastLimits['max_cost'], 0.01);
+        $this->assertSame(1, AgentRun::where('agent', 'it')->count());
+        $job->refresh();
+        $this->assertSame('mohmd', $job->status);
+        $this->assertStringContainsString('used this request\'s $10 AI budget', $job->it_reason);
+        $this->assertStringContainsString('Airport Transfer in Bahrain | Wanaan', $job->it_reason, 'Mohmd sees what is already done.');
+
+        // A request already over its budget never gets another turn.
+        $other = WebJob::create(['agent' => 'mkt', 'title' => 'Another', 'details' => 'x']);
+        AgentRun::create(['agent' => 'it', 'channel' => $other->channel(), 'status' => AgentRun::DONE, 'input_tokens' => 3_000_000]);
+        $calls = $this->model->calls;
+        app(WebsiteWork::class)->start($other);
+        $this->app->terminate();
+        $this->assertSame($calls, $this->model->calls);
+        $this->assertSame('mohmd', $other->fresh()->status);
+    }
+
+    public function test_seo_requests_do_not_use_up_the_marketing_managers_own_open_requests(): void
+    {
+        foreach (range(1, WebsiteTools::OPEN_PER_MANAGER) as $i) {
+            WebJob::create(['agent' => 'mkt', 'title' => "SEO {$i}", 'details' => 'x', 'seo_key' => "check:{$i}", 'seo_project' => 1]);
+        }
+
+        $answer = ($this->tool('mkt', 'office_request_website')->run)(['title' => 'New page text', 'details' => 'Change the intro.']);
+
+        $this->assertStringStartsWith('Sent to the IT Manager', $answer);
     }
 }

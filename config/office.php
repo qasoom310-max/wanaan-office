@@ -24,6 +24,10 @@ return [
     // US dollars per web search ($10 per 1,000), on top of the tokens it reads.
     'web_search_price' => 0.01,
 
+    // The most the IT Manager may spend on one website request (USD) before the office
+    // hands it to Mohmd (owner, 2026-12-05).
+    'website_job_budget' => 10,
+
     // Web searches one answer may make.
     'web_searches_per_answer' => 5,
 
@@ -111,7 +115,7 @@ return [
             'title' => 'Marketing Manager',
             'manager' => true,
             // His own monthly AI cap (USD); the owner can change it with the setting agent_budget_mkt.
-            'monthly_cap_usd' => 30,
+            'monthly_cap_usd' => 60,
             'team' => 'marketing',
             'role' => 'Plans 14 days ahead; makes sure the website work gets done',
             'phase' => 3,

@@ -51,6 +51,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::post('website/{job}/reply', [WebsiteController::class, 'reply'])->middleware('throttle:30,1')->name('website.reply');
     Route::post('website/{job}/change', [WebsiteController::class, 'change'])->name('website.change');
     Route::post('website/{job}/drop', [WebsiteController::class, 'drop'])->name('website.drop');
+    Route::post('website/{job}/finished', [WebsiteController::class, 'finished'])->name('website.finished');
     Route::post('website/changes/{change}/approve', [WebsiteController::class, 'approve'])->name('website.approve');
     Route::post('website/changes/{change}/reject', [WebsiteController::class, 'reject'])->name('website.reject');
     Route::post('website/changes/{change}/undo', [WebsiteController::class, 'undo'])->name('website.undo');

@@ -53,6 +53,12 @@ class Spending
         return $this->costOfRow($row);
     }
 
+    /** Everything the agents spent in one conversation (e.g. one website request), ever. */
+    public function forChannel(string $channel): float
+    {
+        return $this->costOfRow(AgentRun::where('channel', $channel)->selectRaw(self::SUMS)->first());
+    }
+
     public function agentThisMonth(string $agent): float
     {
         return $this->since(now()->startOfMonth(), $agent);
@@ -137,7 +143,7 @@ class Spending
     /** This agent's own monthly cap in USD (Settings → agent_budget_<agent>, else config), or null. */
     public function agentCap(string $agent): ?float
     {
-        $saved = \App\Models\Setting::read('agent_budget_'.$agent);
+        $saved = Setting::read('agent_budget_'.$agent);
         $cap = is_numeric($saved) ? (float) $saved : config("office.agents.{$agent}.monthly_cap_usd");
 
         return is_numeric($cap) && (float) $cap > 0 ? (float) $cap : null;

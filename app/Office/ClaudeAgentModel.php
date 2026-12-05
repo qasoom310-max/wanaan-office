@@ -137,6 +137,14 @@ class ClaudeAgentModel implements AgentModel
                 $results[] = ['type' => 'tool_result', 'toolUseID' => $block->id, 'content' => $content, 'isError' => $isError];
             }
 
+            // A turn with its own budget (a website request): once it is spent, one last
+            // round without tools, so the agent says what it did and what is left.
+            if (isset($limits['max_cost']) && $round + 1 < $maxRounds
+                && app(Spending::class)->costOf($inputTokens, $outputTokens, $cacheWrite, $cacheRead, $searches) >= (float) $limits['max_cost']) {
+                $maxRounds = $round + 1;
+                $results[] = ['type' => 'text', 'text' => 'The budget for this request is used up. Stop now: in a few lines, say what you changed and what is left to do. Mohmd takes it over.'];
+            }
+
             $messages[] = ['role' => 'assistant', 'content' => $response->content];
             $messages[] = ['role' => 'user', 'content' => $results];
             $onStep('Thinking about what I found');

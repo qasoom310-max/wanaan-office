@@ -39,6 +39,7 @@ class WebsiteController extends Controller
             'waiting' => WebChange::with('job')->where('status', 'waiting')->orderBy('id')->get(),
             'sections' => [
                 'owner' => $jobs->where('status', 'owner')->values(),
+                'mohmd' => $jobs->where('status', 'mohmd')->values(),
                 'refused' => $jobs->where('status', 'refused')->values(),
                 'new' => $jobs->where('status', 'new')->values(),
                 'waiting' => $jobs->where('status', 'waiting')->values(),
@@ -115,6 +116,19 @@ class WebsiteController extends Controller
         $job->update(['status' => 'dropped', 'finished_at' => now()]);
 
         return back()->with('status', 'Dropped.');
+    }
+
+    /** Mohmd (or the owner) finished a request handed to him; its SEO task is marked done. */
+    public function finished(Request $request, WebJob $job, WebsiteWork $work): RedirectResponse
+    {
+        $this->onlyOwnerAndApprovers($request);
+        $note = trim((string) ($request->validate(['note' => ['nullable', 'string', 'max:2000']])['note'] ?? ''));
+        if (WebJob::whereKey($job->id)->where('status', 'mohmd')->update(['status' => 'done', 'finished_at' => now(), 'result' => mb_substr('Done by '.$request->user()->name.($note !== '' ? ': '.$note : '.'), 0, 3000)]) !== 1) {
+            return back()->withErrors(['job' => 'This request is not with Mohmd.']);
+        }
+        $work->closeSeoTask($job->refresh(), WebsiteWork::MOHMD);
+
+        return back()->with('status', 'Marked done. The SEO system checks it again in 14 days.');
     }
 
     /** The owner overrules a refusal (or decides a request handed to him): the IT Manager does it. */

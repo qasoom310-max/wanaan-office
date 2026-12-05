@@ -4,6 +4,7 @@
     $asker = fn ($job) => $job->agent && $team->exists($job->agent) ? $team->label($job->agent) : ($job->user?->name ?? 'Someone');
     $titles = [
         'owner' => 'Needs the owner',
+        'mohmd' => 'With Mohmd',
         'refused' => 'Refused, back with the asker',
         'new' => 'With the IT Manager now',
         'waiting' => 'Waiting for a check',
@@ -84,6 +85,15 @@
                         </div>
                         @if ($job->it_reason && in_array($job->status, ['refused', 'owner'], true))
                             <div><b>{{ $job->status === 'owner' && $job->refusals < \App\Models\WebJob::MAX_REFUSALS ? 'The IT Manager asks you' : 'The IT Manager\'s reason' }}:</b> {{ $job->it_reason }}</div>
+                        @endif
+                        @if ($job->status === 'mohmd')
+                            <div><b>For Mohmd, what to do:</b> <span style="white-space:pre-wrap">{{ $job->it_reason }}</span></div>
+                            @if ($mayApprove)
+                                <form method="POST" action="{{ route('website.finished', $job) }}" class="inline-form">@csrf
+                                    <input class="field" name="note" placeholder="What you did (optional)" maxlength="2000">
+                                    <button class="btn sm" type="submit">Done</button>
+                                </form>
+                            @endif
                         @endif
                         @if ($job->result)<div><b>Done:</b> <span style="white-space:pre-wrap">{{ $job->result }}</span></div>@endif
 

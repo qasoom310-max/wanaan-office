@@ -14,9 +14,10 @@ class WebsiteEmails extends Command
     public function handle(WebsiteMail $mail): int
     {
         $new = $mail->alertNew();
+        $handed = $mail->alertHanded();
         $late = $mail->alertOwner();
         $week = $mail->weekly();
-        $this->line("New waiting emailed: {$new}; late to the owner: {$late}; week sent: ".($week ? 'yes' : 'no'));
+        $this->line("New waiting emailed: {$new}; handed to Mohmd emailed: {$handed}; late to the owner: {$late}; week sent: ".($week ? 'yes' : 'no'));
 
         return self::SUCCESS;
     }

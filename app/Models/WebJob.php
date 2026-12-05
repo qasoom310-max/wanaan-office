@@ -11,9 +11,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Website work someone asked the IT Manager for. He does it or refuses it with a reason;
  * the one who asked then changes the request or drops it.
  */
-#[Fillable(['agent', 'user_id', 'title', 'details', 'page', 'status', 'it_reason', 'refusals', 'result', 'owner_note', 'finished_at', 'retries', 'carry_ons'])]
+#[Fillable(['agent', 'user_id', 'title', 'details', 'page', 'status', 'it_reason', 'refusals', 'result', 'owner_note', 'finished_at', 'retries', 'carry_ons', 'seo_key', 'seo_project', 'handed_at', 'mohmd_alerted_at'])]
 class WebJob extends Model
 {
+    /** Not finished yet. */
+    public const OPEN = ['new', 'refused', 'owner', 'mohmd', 'waiting'];
+
     /** After this many refusals the owner decides. */
     public const MAX_REFUSALS = 3;
 
@@ -21,6 +24,7 @@ class WebJob extends Model
         'new' => 'With the IT Manager',
         'refused' => 'Refused: the one who asked must rethink it',
         'owner' => 'Needs the owner',
+        'mohmd' => 'With Mohmd',
         'waiting' => 'Changes waiting for approval',
         'done' => 'Done',
         'dropped' => 'Dropped',
@@ -29,7 +33,13 @@ class WebJob extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['finished_at' => 'datetime', 'refusals' => 'integer', 'retries' => 'integer', 'carry_ons' => 'integer'];
+        return ['finished_at' => 'datetime', 'handed_at' => 'datetime', 'mohmd_alerted_at' => 'datetime', 'refusals' => 'integer', 'retries' => 'integer', 'carry_ons' => 'integer', 'seo_project' => 'integer'];
+    }
+
+    /** It came from an SEO recommendation (Monday SEO week). */
+    public function isSeo(): bool
+    {
+        return $this->seo_key !== null && $this->seo_project !== null;
     }
 
     /** @return BelongsTo<User, $this> */
@@ -51,6 +61,6 @@ class WebJob extends Model
 
     public function isOpen(): bool
     {
-        return in_array($this->status, ['new', 'refused', 'owner', 'waiting'], true);
+        return in_array($this->status, self::OPEN, true);
     }
 }
