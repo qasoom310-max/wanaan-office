@@ -1,0 +1,26 @@
+{
+    "area": "office",
+    "title": "Sign-in: a wider box, and an eye to see your password",
+    "points": [
+        "The sign-in box is wider and easier to read.",
+        "Press the eye in the password box to see what you typed; press it again to hide it.",
+        "The same eye is on the page where you choose your own password."
+    ],
+    "details": [
+        "Before: the sign-in box was narrow, and the password showed only as dots. A wrong letter could not be seen, so people tried again and again without knowing what was wrong.",
+        "Now: the box is wider, and every password box has an eye at its end. The password stays hidden until you press the eye, so nobody behind you sees it by chance.",
+        "The eye is also on the \"Choose your own password\" page, for the one-time password and the new one, so you can check the new password before you save it."
+    ],
+    "guide": [
+        "Open the office and type your email.",
+        "Type your password, then press the eye at the end of the password box to check it.",
+        "Press the eye again to hide it, then press \"Sign in\"."
+    ],
+    "images": [
+        {
+            "before": "before.png",
+            "after": "after.png",
+            "caption": "The sign-in box before and after: wider, with the eye in the password box."
+        }
+    ]
+}

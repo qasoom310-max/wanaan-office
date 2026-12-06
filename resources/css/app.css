@@ -334,3 +334,13 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 .seo-week-title { overflow-wrap: anywhere; }
 .seo-week-label { grid-column: 2; font-size: 12px; }
 .seo-week-links { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: 10px; font-size: 13px; white-space: nowrap; }
+
+/* Sign-in box, and password boxes with an eye to show or hide the password. */
+.login-box { width: min(100%, 480px); margin: 12vh auto 0; padding: 24px 26px; gap: 14px; }
+.login-box .brand { font-size: 22px; }
+.pw-field { position: relative; display: block; }
+.pw-field .field { width: 100%; padding-inline-end: 44px; }
+.pw-eye { position: absolute; inset-block: 0; inset-inline-end: 4px; width: 38px; display: grid; place-items: center; background: none; border: 0; color: var(--muted); cursor: pointer; border-radius: 6px; }
+.pw-eye:hover { color: var(--fg); }
+.pw-eye .pw-hide, .pw-eye[aria-pressed="true"] .pw-show { display: none; }
+.pw-eye[aria-pressed="true"] .pw-hide { display: block; }

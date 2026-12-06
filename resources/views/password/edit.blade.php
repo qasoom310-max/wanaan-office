@@ -5,9 +5,9 @@
         @csrf @method('PUT')
         <b>Choose your own password</b>
         <p class="muted" style="margin:0">At least 12 characters.</p>
-        <label>Current (one-time) password<br><input class="field" style="width:100%" type="password" name="current_password" required autocomplete="current-password"></label>
-        <label>New password<br><input class="field" style="width:100%" type="password" name="password" required autocomplete="new-password"></label>
-        <label>New password again<br><input class="field" style="width:100%" type="password" name="password_confirmation" required autocomplete="new-password"></label>
+        <x-password-field name="current_password" label="Current (one-time) password" />
+        <x-password-field name="password" label="New password" autocomplete="new-password" />
+        <x-password-field name="password_confirmation" label="New password again" autocomplete="new-password" />
         <button class="btn" type="submit">Save password</button>
     </form>
 @endsection
