@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -24,6 +25,16 @@ class WebChange extends Model
     protected function casts(): array
     {
         return ['before' => 'array', 'after' => 'array', 'applied_at' => 'datetime', 'decided_at' => 'datetime', 'alerted_at' => 'datetime', 'owner_alerted_at' => 'datetime'];
+    }
+
+    /**
+     * Changes a person can still approve or not: waiting, on a request that is not closed.
+     *
+     * @param  Builder<WebChange>  $query
+     */
+    public function scopeAwaitingCheck(Builder $query): void
+    {
+        $query->where('status', 'waiting')->whereHas('job', fn (Builder $job) => $job->whereIn('status', WebJob::DECIDABLE));
     }
 
     /** @return BelongsTo<WebJob, $this> */

@@ -54,7 +54,7 @@ class WebsiteMail
     /** Every change that started waiting and nobody was told about yet: one email. */
     public function alertNew(): int
     {
-        $changes = WebChange::with('job')->where('status', 'waiting')->whereNull('alerted_at')->orderBy('id')->get();
+        $changes = WebChange::with('job')->awaitingCheck()->whereNull('alerted_at')->orderBy('id')->get();
         if ($changes->isEmpty()) {
             return 0;
         }
@@ -106,7 +106,7 @@ class WebsiteMail
         if ($approvers->isEmpty()) {
             return 0; // the owner is the approver and was told when it started waiting
         }
-        $changes = WebChange::with('job')->where('status', 'waiting')->whereNull('owner_alerted_at')
+        $changes = WebChange::with('job')->awaitingCheck()->whereNull('owner_alerted_at')
             ->where('created_at', '<=', now()->subHours(self::OWNER_AFTER_HOURS))->orderBy('id')->get();
         if ($changes->isEmpty()) {
             return 0;
@@ -179,7 +179,7 @@ class WebsiteMail
         $before = $from->copy()->subDays(7);
         $decided = WebChange::whereNotNull('decided_by')->whereBetween('decided_at', [$from, $now])->get();
         $earlier = WebChange::whereNotNull('decided_by')->whereBetween('decided_at', [$before, $from])->get();
-        $waiting = WebChange::where('status', 'waiting')->orderBy('created_at')->get();
+        $waiting = WebChange::awaitingCheck()->orderBy('created_at')->get();
         $auto = WebChange::whereNull('decided_by')->where('kind', '!=', 'draft')->whereBetween('applied_at', [$from, $now])->count();
         $undone = WebChange::where('status', 'undone')->whereBetween('updated_at', [$from, $now])->get();
         $jobs = WebJob::whereBetween('updated_at', [$from, $now])->get();

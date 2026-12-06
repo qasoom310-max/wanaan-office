@@ -35,7 +35,7 @@
                 ? \App\Models\Question::whereNull('answered_at')->count() + \App\Models\Idea::whereIn('status', ['wait', 'rethink'])->count()
                     + \App\Models\PlanPage::where('status', 'planned')->count() + \App\Models\WebJob::where('status', 'owner')->count()
                 : 0;
-            $changesWaiting = $approver ? \App\Models\WebChange::where('status', 'waiting')->count() : 0;
+            $changesWaiting = $approver ? \App\Models\WebChange::awaitingCheck()->count() : 0;
         @endphp
         <header class="top">
             <div class="brand">Wanaan Office <small>{{ $me->name }} · {{ $isBoss ? 'Owner' : ($approver ? 'Website approvals' : 'Staff') }}</small></div>

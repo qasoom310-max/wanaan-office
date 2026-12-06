@@ -704,6 +704,33 @@ class WebsiteWorkTest extends TestCase
         $this->assertSame(['Mohmd (IT)'], $this->seoTasks('done')->map(fn (Request $r): string => $r['by'])->all());
     }
 
+    public function test_a_change_waiting_for_a_check_can_still_be_approved_after_the_request_went_to_mohmd(): void
+    {
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'Corporate page rewrite', 'details' => 'x']);
+        $this->pages[10]['texts'][] = 'Airport transfer from 15 BD';
+        ($this->tool('it', 'wp_change_text', $job->channel())->run)(['id' => 10, 'old' => 'Airport transfer from 15 BD', 'new' => 'Airport transfer from 12 BD']);
+        $change = WebChange::sole();
+        $this->assertSame('waiting', $change->status);
+
+        // The IT Manager ran out of budget: the request is with Mohmd, the change still waits.
+        $this->assertTrue(app(WebsiteWork::class)->handToMohmd($job, 'Over to you.'));
+        $owner = User::factory()->owner()->create();
+        $this->actingAs($owner)->get(route('website'))->assertSee('Waiting for a check');
+
+        $this->actingAs($owner)->post(route('website.approve', $change))->assertSessionHas('status');
+        $this->assertSame('applied', $change->fresh()->status);
+        $this->assertSame(1, $this->sentTo('item/10/text'));
+        // It stays with Mohmd: approving one change does not take the request back.
+        $this->assertSame('mohmd', $job->fresh()->status);
+
+        // A change on a request that is already closed is not listed and cannot be approved.
+        $closed = WebJob::create(['agent' => 'mkt', 'title' => 'Old', 'details' => 'x']);
+        $closed->update(['status' => 'done']);
+        $stale = WebChange::create(['web_job_id' => $closed->id, 'kind' => 'text', 'wp_id' => 10, 'wp_title' => 'Stale page', 'status' => 'waiting', 'before' => [], 'after' => []]);
+        $this->actingAs($owner)->get(route('website'))->assertSee('Nothing waits for a check.');
+        $this->actingAs($owner)->post(route('website.approve', $stale))->assertSessionHasErrors('change');
+    }
+
     public function test_a_request_that_reaches_its_budget_goes_to_mohmd_by_itself(): void
     {
         Mail::fake();

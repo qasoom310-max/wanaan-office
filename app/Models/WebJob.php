@@ -17,6 +17,13 @@ class WebJob extends Model
     /** Not finished yet. */
     public const OPEN = ['new', 'refused', 'owner', 'mohmd', 'waiting'];
 
+    /**
+     * A change waiting for a check may be decided while its request is in one of these.
+     * A request handed to Mohmd or the owner keeps the changes the IT Manager already
+     * proposed: approving one saves them redoing it.
+     */
+    public const DECIDABLE = ['new', 'waiting', 'owner', 'mohmd'];
+
     /** After this many refusals the owner decides. */
     public const MAX_REFUSALS = 3;
 

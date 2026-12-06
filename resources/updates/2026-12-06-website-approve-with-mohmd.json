@@ -1,0 +1,21 @@
+{
+    "area": "agents",
+    "title": "Website: \"Approve\" works again on requests handed to Mohmd",
+    "points": [
+        "Changes waiting for a check can be approved even after their request was handed to Mohmd.",
+        "\"Waiting for a check\" and its count only show changes you can still decide.",
+        "Approving one of those changes leaves the request with Mohmd."
+    ],
+    "details": [
+        "Before: when a website request used up its AI budget, or was a big SEO task, the office handed it to Mohmd. The changes the IT Manager had already prepared stayed in \"Waiting for a check\", but pressing \"Approve: make it live\" answered \"This change was already decided, or its request is closed.\" Nothing went live, and the list kept showing them.",
+        "What was wrong: the Approve button only accepted requests still with the IT Manager. A request with Mohmd (or with the owner) was treated as closed, although its changes were still on the list.",
+        "Now: a change on a request that is with the IT Manager, with Mohmd or with the owner can be approved or not approved. Approving it makes it live and the request stays where it is, so Mohmd sees it is done and does not redo it. Changes left behind on requests that were already finished or dropped were removed from the list, so the count is right."
+    ],
+    "guide": [
+        "Open the Website page.",
+        "Under \"Waiting for a check\", read the change: the page, what it was and what it becomes.",
+        "To make it live, press \"Approve: make it live\". A green line says it is live.",
+        "If it should not go live, write why in the box and press \"Don't approve\".",
+        "If the request is with Mohmd, it stays under \"With Mohmd\". He sees the change as live in the request's \"Changes\" list."
+    ]
+}

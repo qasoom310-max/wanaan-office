@@ -37,7 +37,7 @@ class WebsiteController extends Controller
             'connected' => $wp->isConnected(),
             'site' => $wp->siteUrl(),
             'mayApprove' => WebsiteWork::mayApprove($user),
-            'waiting' => WebChange::with('job')->where('status', 'waiting')->orderBy('id')->get(),
+            'waiting' => WebChange::with('job')->awaitingCheck()->orderBy('id')->get(),
             'sections' => [
                 'owner' => $jobs->where('status', 'owner')->values(),
                 'mohmd' => $jobs->where('status', 'mohmd')->values(),
@@ -177,7 +177,7 @@ class WebsiteController extends Controller
     public function approve(Request $request, WebChange $change, WebsiteWork $work): RedirectResponse
     {
         abort_unless(WebsiteWork::mayApprove($request->user()), 403);
-        if ($change->status !== 'waiting' || ! in_array($change->job->status, ['new', 'waiting'], true)) {
+        if ($change->status !== 'waiting' || ! in_array($change->job?->status, WebJob::DECIDABLE, true)) {
             return back()->withErrors(['change' => 'This change was already decided, or its request is closed.']);
         }
         $ok = $work->apply($change, $request->user());

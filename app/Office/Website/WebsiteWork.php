@@ -373,7 +373,8 @@ class WebsiteWork
     public function settle(WebJob $job, WebChange $decided, ?User $by = null): void
     {
         $job->refresh();
-        if (in_array($decided->fresh()->status, ['failed', 'unknown'], true)) {
+        // A request with Mohmd or the owner stays with them: they see the change failed on the page.
+        if (in_array($decided->fresh()->status, ['failed', 'unknown'], true) && in_array($job->status, ['new', 'waiting'], true)) {
             $job->update(['status' => 'new', 'finished_at' => null]);
             $this->toIt($job, 'The approved change'.($decided->wp_title ? ' on "'.$decided->wp_title.'"' : '').' could not be made: '.$decided->fresh()->error."\n\nRead the page again and do it again, or finish the request saying what was left out.", $by);
 
