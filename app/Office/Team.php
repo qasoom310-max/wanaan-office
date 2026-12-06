@@ -169,6 +169,19 @@ class Team
      */
     public function toolsFor(string $agent, ?string $channel = null, ?int $ownerId = null): array
     {
+        // A Rent Car Fares SEO room carries text typed in the ERP, so whatever it
+        // says, the Marketing Manager can only read the SEO system and send this one
+        // car's draft there — no planning, no website or IT requests, no colleagues,
+        // no owner questions (owner, 2026-12-06, after the independent review).
+        if ($channel !== null && ($car = Channels::fareSeoCar($channel)) !== null) {
+            if ($agent !== 'mkt' || ! app(FareSeo::class)->isOn()) {
+                return [];
+            }
+            $reading = in_array('seo', $this->connectedSources($agent), true) ? app(SeoTools::class)->all() : [];
+
+            return [...$reading, app(FareSeo::class)->tool($car['company'], $car['car'])];
+        }
+
         $sources = $this->connectedSources($agent);
         $office = app(OfficeTools::class);
         $tools = [];
@@ -190,11 +203,6 @@ class Team
         // projects the office key may write into — the SEO system enforces its own rules.
         if (in_array($agent, ['it', 'mkt'], true) && in_array('seo', $sources, true)) {
             array_push($tools, ...app(SeoTools::class)->writing($this->title($agent)));
-        }
-        // Rent Car Fares SEO drafts go back to the ERP from the Marketing Manager only,
-        // and only while the owner has switched it on (FareSeo).
-        if ($agent === 'mkt' && app(FareSeo::class)->isOn()) {
-            $tools[] = app(FareSeo::class)->tool();
         }
         // The website: the IT Manager reads it, and changes it only while working on a
         // website request; everyone may ask for website work and rethink a refused one.

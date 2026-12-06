@@ -42,6 +42,22 @@ class Channels
         return $this->isValid($channel) && ($channel !== Message::MANAGERS || $user->isBoss());
     }
 
+    /**
+     * The Marketing Manager's own work room for one Rent Car Fares car's SEO
+     * ("fareseo:<company>:<car>"): kept apart from every chat, with a reduced tool
+     * set ({@see Team::toolsFor()}), because it carries text typed in the ERP.
+     */
+    public static function fareSeo(int $company, int $car): string
+    {
+        return 'fareseo:'.$company.':'.$car;
+    }
+
+    /** @return array{company: int, car: int}|null */
+    public static function fareSeoCar(string $channel): ?array
+    {
+        return preg_match('/^fareseo:(\d+):(\d+)$/', $channel, $match) === 1 ? ['company' => (int) $match[1], 'car' => (int) $match[2]] : null;
+    }
+
     /** The website request a discussion is about ("web:<id>"), or null. */
     public static function webJobId(string $channel): ?int
     {

@@ -94,7 +94,7 @@ class RunAgent implements ShouldQueue
                 Spending::RESERVE => ['effort' => 'low', 'max_rounds' => 3],
                 default => [],
             };
-            if ($team->searchesWeb($run->agent)) {
+            if ($team->searchesWeb($run->agent) && Channels::fareSeoCar($run->channel) === null) {
                 $limits['web_search'] = true;
             }
             // A website request has its own budget (owner, 2026-12-05): what is left of it
@@ -112,8 +112,12 @@ class RunAgent implements ShouldQueue
                 }
                 $limits['max_cost'] = $left;
             }
-            // Every agent may also ask a colleague (who may ask one more: see ColleagueTool).
-            $tools = [...$team->toolsFor($run->agent, $run->channel, $run->owner_id), app(ColleagueTool::class)->for($run->agent, $run->channel, $run->owner_id)];
+            // Every agent may also ask a colleague (who may ask one more: see ColleagueTool),
+            // except in a Rent Car Fares SEO room, whose tools are kept to the minimum.
+            $tools = $team->toolsFor($run->agent, $run->channel, $run->owner_id);
+            if (Channels::fareSeoCar($run->channel) === null) {
+                $tools[] = app(ColleagueTool::class)->for($run->agent, $run->channel, $run->owner_id);
+            }
             $reply = $model->reply($system, $conversation, $tools, function (string $label) use ($run, &$step, &$total): void {
                 // Each tool the agent uses is a real step on its desk.
                 $step = min($step + 1, 250);

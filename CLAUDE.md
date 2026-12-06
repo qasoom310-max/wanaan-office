@@ -170,12 +170,13 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 ## Office notes: Rent Car Fares SEO by the Marketing Manager (2026-12-06)
 
-- **What it does:** someone in the ERP presses "Ask Marketing Manager for SEO" on a Rent Car Fares car. `App\Office\Erp\FareSeo::check()`, called from `office:tick`, reads `GET rental/fare-seo-requests` for every connected company. It does this at most every 10 minutes, and never more than 5 new cars per check.
-- **Handing over:** each request (company:car:asked-at) is handed to the Marketing Manager ONCE. It becomes a queued turn in his chat with the owner, carrying the car's facts and the writing rules: no prices, discounts, phones or links; English plus natural Arabic; 5 FAQs; check the SEO system for pages that would compete.
-- **The way back:** he sends the draft with `erp_fare_seo_draft`. Only `mkt` gets this tool, and only while the feature is on. It calls `ErpClient::postFareSeoDraft()`, the only write the office ever sends the ERP. The ERP keeps it as a draft until a person approves it there.
+- **What starts it:** someone in the ERP presses "Ask Marketing Manager for SEO" on a Rent Car Fares car. `App\Office\Erp\FareSeo::check()`, called from `office:tick`, reads `GET rental/fare-seo-requests` for every connected company. It does this at most every 10 minutes, handing over at most 5 per check, and never while his monthly budget is used up.
+- **A room per car:** each request is handed to the Marketing Manager in that car's OWN room, `Channels::fareSeo()` = `fareseo:<company>:<car>`. The room has no owner and no person can open it. The owner's chat is not used. The ERP's text sits inside an `<erp_car_data>` fence, labelled as data and not instructions, and the data cannot close the fence itself.
+- **Reduced tools in the room:** `Team::toolsFor()` gives him only the SEO system's READ tools plus `erp_fare_seo_draft`, which is bound to that room's company and car and sends only the SEO/GEO fields. There is no planning, website or IT request, owner question or colleague, and `RunAgent` adds no web search there. Other agents get no tools in a room.
+- **Retries:** each request (company:car:asked-at) is remembered per car as it is handed. If no draft came, it is handed again after 6 hours, while the ERP still lists it and no turn is still waiting, up to 3 tries. A re-ask in the ERP is a new request. The ERP lists the 20 newest and shows each request's age.
+- **The draft:** `ErpClient::postFareSeoDraft()` is the only write the office ever sends the ERP. A person approves the draft there, and editors get a bell alert.
 - **Switching it on:**
   - Office: `php artisan office:fare-seo on|off|check`.
   - ERP: the office key must be allowed with `php artisan office:key fare-seo "AI office (office.wanaan-bh.com)"`.
-  - Both at once: the "Connect the ERP and the SEO system" workflow's `fare_seo` input does both.
-- **Budget:** his monthly cap (Spending) applies as for any turn.
-- **Tests:** `FareSeoTest` (4).
+  - Both at once: the "Connect the ERP and the SEO system" workflow's `fare_seo` input.
+- **Tests:** `FareSeoTest` (7).
