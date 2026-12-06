@@ -167,3 +167,15 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+
+## Office notes: Rent Car Fares SEO by the Marketing Manager (2026-12-06)
+
+- **What it does:** someone in the ERP presses "Ask Marketing Manager for SEO" on a Rent Car Fares car. `App\Office\Erp\FareSeo::check()`, called from `office:tick`, reads `GET rental/fare-seo-requests` for every connected company. It does this at most every 10 minutes, and never more than 5 new cars per check.
+- **Handing over:** each request (company:car:asked-at) is handed to the Marketing Manager ONCE. It becomes a queued turn in his chat with the owner, carrying the car's facts and the writing rules: no prices, discounts, phones or links; English plus natural Arabic; 5 FAQs; check the SEO system for pages that would compete.
+- **The way back:** he sends the draft with `erp_fare_seo_draft`. Only `mkt` gets this tool, and only while the feature is on. It calls `ErpClient::postFareSeoDraft()`, the only write the office ever sends the ERP. The ERP keeps it as a draft until a person approves it there.
+- **Switching it on:**
+  - Office: `php artisan office:fare-seo on|off|check`.
+  - ERP: the office key must be allowed with `php artisan office:key fare-seo "AI office (office.wanaan-bh.com)"`.
+  - Both at once: the "Connect the ERP and the SEO system" workflow's `fare_seo` input does both.
+- **Budget:** his monthly cap (Spending) applies as for any turn.
+- **Tests:** `FareSeoTest` (4).

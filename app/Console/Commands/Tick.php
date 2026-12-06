@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\RunAgent;
 use App\Models\Setting;
+use App\Office\Erp\FareSeo;
 use App\Office\Routines;
 use App\Office\Website\WebsiteWork;
 use Illuminate\Console\Attributes\Description;
@@ -51,6 +52,8 @@ class Tick extends Command
         $this->line("Stuck turns closed: {$closed}");
         $retried = app(WebsiteWork::class)->retryStopped();
         $this->line("Website requests handed back to the IT Manager: {$retried}");
+        $fareSeo = app(FareSeo::class)->check();
+        $this->line("Rent Car Fares SEO requests handed to the Marketing Manager: {$fareSeo}");
         $resumed = RunAgent::resumeUnclaimed();
         $this->line("Waiting turns started: {$resumed}");
         $ran = app(Routines::class)->runDue();

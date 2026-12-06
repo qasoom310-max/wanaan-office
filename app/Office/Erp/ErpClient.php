@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Reads the Wanaan ERP through its read-only office API (/api/office/v1). The ERP
- * itself refuses anything but reading; this client only ever sends GET.
+ * itself refuses anything but reading; this client sends GET, plus one narrow
+ * write: a Rent Car Fares SEO draft ({@see postFareSeoDraft()}).
  */
 class ErpClient
 {
@@ -63,6 +64,47 @@ class ErpClient
                 401 => 'the ERP refused the office key',
                 403 => 'the ERP does not let the office read that company',
                 422 => 'the ERP did not accept the question: '.(is_string($reason) ? $reason : 'invalid filter'),
+                default => 'the ERP answered with an error ('.$response->status().')',
+            });
+        }
+
+        return (array) $response->json();
+    }
+
+    /**
+     * The ONE write the office ever sends the ERP (owner, 2026-12-06): the Marketing
+     * Manager's SEO draft for a Rent Car Fares car a person asked for. The ERP takes
+     * it only from a key switched on for it, keeps it as a draft, and a person
+     * approves it there.
+     *
+     * @param  array<string, mixed>  $draft
+     * @return array<string, mixed>
+     *
+     * @throws ErpProblem
+     */
+    public function postFareSeoDraft(int $workspace, int $carId, array $draft): array
+    {
+        if (! in_array($workspace, $this->workspaceIds(), true)) {
+            throw new ErpProblem("company {$workspace} is not one the office may use");
+        }
+
+        try {
+            $response = Http::withToken((string) $this->key())
+                ->withHeaders(['X-Workspace' => (string) $workspace])
+                ->acceptJson()
+                ->timeout(30)
+                ->post(rtrim((string) $this->url(), '/').'/api/office/v1/rental/fare-cars/'.$carId.'/seo-draft', $draft);
+        } catch (ConnectionException) {
+            throw new ErpProblem('the ERP could not be reached');
+        }
+
+        if (! $response->successful()) {
+            $reason = $response->json('error');
+            throw new ErpProblem(match ($response->status()) {
+                401 => 'the ERP refused the office key',
+                403 => 'the ERP does not let this office key write SEO drafts (the owner switches it on in the ERP)',
+                404 => 'the ERP has no such car',
+                422 => 'the ERP did not take the draft: '.(is_string($reason) ? $reason : 'invalid draft'),
                 default => 'the ERP answered with an error ('.$response->status().')',
             });
         }
