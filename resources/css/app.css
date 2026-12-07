@@ -344,3 +344,10 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 .pw-eye:hover { color: var(--fg); }
 .pw-eye .pw-hide, .pw-eye[aria-pressed="true"] .pw-show { display: none; }
 .pw-eye[aria-pressed="true"] .pw-hide { display: block; }
+
+/* @mention list above the chat box */
+.compose { position: relative; }
+.mention-list { position: absolute; inset-inline-start: 12px; bottom: calc(100% - 4px); z-index: 20; min-width: 220px; max-width: calc(100% - 24px); max-height: 240px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / .14); }
+.mention-list li { padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+.mention-list li span { color: var(--muted); font-size: 12px; }
+.mention-list li[aria-selected="true"], .mention-list li:hover { background: var(--accent-soft); }

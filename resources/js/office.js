@@ -221,6 +221,80 @@ if (dataEl) {
             }
         };
 
+        // @mentions in the shared rooms: typing "@" lists the team; the arrows move,
+        // Enter or Tab (or a click) puts the name in, Esc closes the list.
+        const people = data.mentions || [];
+        const inRoom = () => ['everyone', 'managers'].includes(b.channel);
+        const list = document.createElement('ul');
+        list.className = 'mention-list';
+        list.setAttribute('role', 'listbox');
+        list.setAttribute('aria-label', 'Mention someone');
+        list.hidden = true;
+        form.insertBefore(list, form.querySelector('.compose-row'));
+        text.setAttribute('aria-autocomplete', 'list');
+        let found = [];
+        let current = 0;
+        let atIndex = -1;
+
+        const closeList = () => { list.hidden = true; found = []; atIndex = -1; };
+        const showList = () => {
+            list.innerHTML = found.map((p, i) => `<li role="option" data-i="${i}" aria-selected="${i === current}">`
+                + `<b>${esc(p.name)}</b>${p.name !== p.title ? ` <span>${esc(p.title)}</span>` : ''}</li>`).join('');
+            list.hidden = false;
+            list.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+        };
+        const lookForMention = () => {
+            const caret = text.selectionStart;
+            if (!inRoom() || !people.length || caret !== text.selectionEnd) { closeList(); return; }
+            // An "@" at the start or after a space, and up to 30 letters since (names may have spaces).
+            const match = text.value.slice(0, caret).match(/(?:^|\s)@([^@\n]{0,30})$/u);
+            if (!match) { closeList(); return; }
+            const typed = match[1].toLowerCase();
+            const fits = (label) => {
+                const lower = label.toLowerCase();
+                return lower.startsWith(typed) || (!typed.includes(' ') && lower.split(/\s+/).some((word) => word.startsWith(typed)));
+            };
+            found = people.filter((p) => fits(p.name) || fits(p.title));
+            if (!found.length) { closeList(); return; }
+            atIndex = caret - match[1].length - 1;
+            current = Math.min(current, found.length - 1);
+            showList();
+        };
+        const putName = (person) => {
+            const caret = text.selectionStart;
+            const inserted = `@${person.name} `;
+            text.value = text.value.slice(0, atIndex) + inserted + text.value.slice(caret).replace(/^ /, '');
+            const end = atIndex + inserted.length;
+            text.setSelectionRange(end, end);
+            closeList();
+            grow();
+            text.focus();
+        };
+
+        list.addEventListener('mousedown', (e) => {
+            const item = e.target.closest('[data-i]');
+            e.preventDefault(); // keep the cursor in the box
+            if (item) putName(found[Number(item.dataset.i)]);
+        });
+        text.addEventListener('input', () => { current = 0; lookForMention(); });
+        text.addEventListener('click', lookForMention);
+        text.addEventListener('blur', closeList);
+        text.addEventListener('keydown', (e) => {
+            if (list.hidden || e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                current = (current + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length;
+                showList();
+            } else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                e.preventDefault();
+                e.stopImmediatePropagation(); // picks the name; does not send
+                putName(found[current]);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeList();
+            }
+        });
+
         // Enter sends; Shift+Enter makes a new line. Composing text (IME) is left alone.
         text.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {

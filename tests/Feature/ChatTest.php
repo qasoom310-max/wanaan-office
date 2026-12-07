@@ -121,6 +121,31 @@ class ChatTest extends TestCase
         $this->assertStringNotContainsString('team meeting', $this->model->lastInstructions);
     }
 
+    public function test_a_longer_name_is_not_taken_for_a_shorter_one(): void
+    {
+        $owner = User::factory()->owner()->create();
+        AgentName::create(['agent' => 'acc', 'name' => 'Sal', 'named_by' => $owner->id]);
+        AgentName::create(['agent' => 'limo', 'name' => 'Salman', 'named_by' => $owner->id]);
+        $team = app(Team::class);
+        $team->forgetNames();
+
+        $this->assertSame('limo', $team->mentionedIn('@Salman how was the week?'));
+        $this->assertSame('acc', $team->mentionedIn('@Sal how many drafts?'));
+    }
+
+    public function test_the_chat_pages_carry_the_names_for_the_mention_list(): void
+    {
+        $owner = User::factory()->owner()->create();
+        AgentName::create(['agent' => 'acc', 'name' => 'Salman', 'named_by' => $owner->id]);
+        $team = app(Team::class);
+        $team->forgetNames();
+        $expected = json_encode(['name' => 'Salman', 'title' => $team->title('acc')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+
+        foreach ([route('desk'), route('office')] as $page) {
+            $this->actingAs($owner)->get($page)->assertOk()->assertSee('"mentions":[', false)->assertSee($expected, false);
+        }
+    }
+
     public function test_without_the_ai_key_a_meeting_gets_one_notice_and_everyone_still_marks_it_read(): void
     {
         $this->model->configured = false;
