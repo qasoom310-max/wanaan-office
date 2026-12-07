@@ -1,0 +1,24 @@
+{
+    "area": "office",
+    "title": "Type @ in the chat and pick who you mean",
+    "points": [
+        "In the Managers room and the Everyone room, typing @ opens a list of the team.",
+        "Keep typing to narrow it, then press Enter or Tab, or click a name: the full name goes in for you.",
+        "A longer name is never taken for a shorter one (\"@Salman\" no longer reaches someone called \"Sal\")."
+    ],
+    "details": [
+        "Before: to ask one person in a room, you had to type their whole name or job title after @, exactly as it is written. A typo meant the message went to everyone as a meeting.",
+        "Now: as soon as you type @, a list of everyone at work shows above the box, each with their job title. It narrows as you type, by name or by any word of the title (\"@mark\" finds the Marketing Manager). Enter or Tab puts the name in and does not send the message; Esc closes the list.",
+        "Also fixed: when one name starts with another (Sal and Salman), the office now picks the longest one that matches, so the message goes to the right person."
+    ],
+    "guide": [
+        "Open My desk and go to the Managers room (or the Everyone room on the Office page).",
+        "Type @ where you want the name.",
+        "Type the first letters of the name or the job, or use the up and down arrows.",
+        "Press Enter, Tab or click the name. It goes in with a space after it.",
+        "Finish your message and press Enter to send it."
+    ],
+    "images": [
+        { "after": "list-after.png", "caption": "Typing @sal shows Salman, the Main Accountant." }
+    ]
+}

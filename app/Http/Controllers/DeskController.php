@@ -47,6 +47,7 @@ class DeskController extends Controller
                 'historyUrl' => route('office.history'),
                 'stateUrl' => route('office.state'),
                 'chatUrl' => route('office.chat'),
+                'mentions' => $team->mentionable(),
             ],
         ]);
     }

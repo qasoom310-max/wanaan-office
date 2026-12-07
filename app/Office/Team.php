@@ -274,16 +274,34 @@ class Team
     public function mentionedIn(string $text): ?string
     {
         $lower = mb_strtolower($text);
+        $found = null;
+        $longest = 0;
 
+        // The longest label wins, so "@Alia" is never taken for an agent called "Ali".
         foreach ($this->active() as $agent) {
             foreach (array_filter([$this->nameOf($agent), $this->title($agent)]) as $label) {
-                if (str_contains($lower, '@'.mb_strtolower($label))) {
-                    return $agent;
+                if (str_contains($lower, '@'.mb_strtolower($label)) && mb_strlen($label) > $longest) {
+                    $found = $agent;
+                    $longest = mb_strlen($label);
                 }
             }
         }
 
-        return null;
+        return $found;
+    }
+
+    /**
+     * Who can be @mentioned, for the chat's name list: every active agent, by the
+     * name the chat inserts and its job title.
+     *
+     * @return list<array{name: string, title: string}>
+     */
+    public function mentionable(): array
+    {
+        return array_map(fn (string $agent): array => [
+            'name' => $this->displayName($agent),
+            'title' => $this->title($agent),
+        ], $this->active());
     }
 
     public function forgetNames(): void

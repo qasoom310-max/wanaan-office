@@ -106,7 +106,7 @@
     </div>
 
     @php
-        $officeData = ['history' => $history, 'reads' => $reads, 'historyUrl' => route('office.history'), 'stateUrl' => route('office.state'), 'chatUrl' => route('office.chat')];
+        $officeData = ['history' => $history, 'reads' => $reads, 'historyUrl' => route('office.history'), 'stateUrl' => route('office.state'), 'chatUrl' => route('office.chat'), 'mentions' => $team->mentionable()];
     @endphp
     <script type="application/json" id="office-data">{!! json_encode($officeData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 @endsection
