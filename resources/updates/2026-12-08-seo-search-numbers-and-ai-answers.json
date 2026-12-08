@@ -1,0 +1,18 @@
+{
+    "area": "agents",
+    "title": "The Marketing Manager sees how often a search is made, and what AI tools say about us",
+    "points": [
+        "He reads the SEO system's tracked searches with how often each is searched, even the small Bahrain ones Google gives no number for.",
+        "He reads what ChatGPT, Perplexity, Gemini and Claude answered last week to the questions customers ask: whether they named Wanaan, which competitors they named and which websites they used."
+    ],
+    "details": [
+        "Before: the SEO system showed no monthly number for most Bahrain searches, because Google only gives one when enough people search. And nothing showed what the AI tools tell customers about us.",
+        "Now: where Google gives no number, the SEO system shows how many times our site was shown in Google for that search in the last 28 days (from Search Console). That is the real local demand, and at least that many people searched it. Searches with neither show \"too few to count\".",
+        "The SEO system's new AI answers page asks each question to the four AI tools once a week, with web search on. The Marketing Manager reads it with the new seo_ai_answers tool, and the search numbers with seo_rankings."
+    ],
+    "guide": [
+        "In the SEO system, open a project, then Results → AI answers, and add the questions your customers would ask (name Bahrain in each).",
+        "Wait for the nightly check, or press \"Ask now\" next to a question.",
+        "Ask the Marketing Manager in the office: \"Where are we missing from AI answers?\" or \"How many people search car rental Bahrain?\"."
+    ]
+}

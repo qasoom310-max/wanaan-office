@@ -74,6 +74,10 @@ class SeoTools
                 fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/searches', array_filter(['page' => $in['page'] ?? null, 'days' => $in['days'] ?? 28, 'limit' => min(500, max(1, (int) ($in['limit'] ?? 100)))], fn ($v): bool => $v !== null)))),
             new AgentTool('seo_advice', 'The SEO adviser\'s most recent report for a website, including Google updates that matter.',
                 $byProject('advice'), fn (): string => 'Opening the SEO system: the adviser\'s report', $read('advice')),
+            new AgentTool('seo_rankings', 'The searches the website tracks weekly (Rankings page): Google\'s monthly searches where Google gives a number, our place in Google and the place before. monthly_volume is null for most Bahrain searches because too few people search them for Google to count; then seen_in_google (times our site was shown for that search in Google in the last 28 days, from Search Console) is the real local demand and a floor for it. Use both to judge how many people search a phrase before choosing a keyword.',
+                $byProject('rankings'), fn (): string => 'Opening the SEO system: tracked searches and how often they are searched', $read('rankings')),
+            new AgentTool('seo_ai_answers', 'What ChatGPT, Perplexity, Gemini and Claude answered last week to the questions customers ask (AI answers page): for each tool whether it named us or used our website, the competitors it named, the websites it relied on, and a short part of the answer. Use it to see where we are missing from AI answers and which websites to get mentioned on.',
+                $byProject('ai-answers'), fn (): string => 'Opening the SEO system: what the AI tools say about us', $read('ai-answers')),
         ];
     }
 

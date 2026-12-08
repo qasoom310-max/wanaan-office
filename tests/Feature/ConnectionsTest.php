@@ -58,6 +58,20 @@ class ConnectionsTest extends TestCase
         return array_map(fn ($tool) => $tool->name, app(Team::class)->toolsFor($agent));
     }
 
+    public function test_the_marketing_manager_reads_search_numbers_and_ai_answers(): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Http::fake([
+            'seo.test/api/office/v1/projects/1/rankings' => Http::response(['data' => [['search' => 'car rental bahrain', 'monthly_volume' => null, 'seen_in_google' => 42]]]),
+            'seo.test/api/office/v1/projects/1/ai-answers' => Http::response(['summary' => ['named' => 3], 'data' => []]),
+        ]);
+        $tools = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
+
+        $this->assertStringContainsString('"seen_in_google":42', ($tools['seo_rankings']->run)(['project_id' => 1]));
+        $this->assertStringContainsString('"named":3', ($tools['seo_ai_answers']->run)(['project_id' => 1]));
+    }
+
     public function test_the_marketing_team_reads_the_seo_system_once_it_is_connected(): void
     {
         $this->assertNotContains('seo_campaigns', $this->toolNames('txt'));
@@ -124,7 +138,7 @@ class ConnectionsTest extends TestCase
         Setting::write(SeoClient::URL, 'https://seo.test');
         Setting::write(SeoClient::KEY, 'seo_office_test');
         $names = $this->toolNames('mkt');
-        foreach (['office_read_playbook', 'seo_google', 'seo_searches'] as $tool) {
+        foreach (['office_read_playbook', 'seo_google', 'seo_searches', 'seo_rankings', 'seo_ai_answers'] as $tool) {
             $this->assertContains($tool, $names, $tool);
         }
         $this->assertStringContainsString('## C. The 90-day plan', (collect(app(Team::class)->toolsFor('mkt'))->keyBy('name')['office_read_playbook']->run)([]));
