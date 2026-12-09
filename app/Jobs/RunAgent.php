@@ -218,6 +218,27 @@ class RunAgent implements ShouldQueue
         return $closed;
     }
 
+    /**
+     * Right after a deploy: a turn that was working while the files were swapped is
+     * almost always dead, so say so now instead of after the 10-minute wait. A turn
+     * that survived still posts its answer when it finishes (answer() always writes).
+     * Turns that never started are left to resumeUnclaimed().
+     */
+    public static function closeCutByDeploy(): int
+    {
+        $closed = 0;
+        AgentRun::where('status', AgentRun::WORKING)
+            ->whereNotNull('claimed_at')
+            // A turn that started a moment ago runs on the new files: leave it.
+            ->where(fn ($query) => $query->where('heartbeat_at', '<', now()->subSeconds(15))->orWhereNull('heartbeat_at'))
+            ->each(function (AgentRun $run) use (&$closed): void {
+                (new self($run))->giveUp('the office was updated while I was working, which cut me off. Please send your message again');
+                $closed++;
+            });
+
+        return $closed;
+    }
+
     private function giveUp(string $reason): void
     {
         Message::create([

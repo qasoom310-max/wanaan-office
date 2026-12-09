@@ -145,7 +145,8 @@ jobs:
              $PHP_BIN artisan optimize:clear && \
              $PHP_BIN artisan config:cache && \
              $PHP_BIN artisan route:cache && \
-             $PHP_BIN artisan view:cache"
+             $PHP_BIN artisan view:cache && \
+             $PHP_BIN artisan office:after-deploy"
 
       - name: Check the site answers
         run: |

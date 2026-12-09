@@ -1,0 +1,14 @@
+{
+    "area": "office",
+    "title": "When an office update cuts an agent off, you hear it at once",
+    "points": [
+        "If the office is updated while an agent is working, that agent now says straight away that it was cut off, instead of showing \"Stuck\" for 10 minutes."
+    ],
+    "details": [
+        "Before: an update could stop an agent halfway; it showed \"Stuck on …\" and only said \"I stopped before finishing\" 10 minutes later.",
+        "Now: right after each update the office checks, and every agent that was cut off says so in the chat. Your message is kept; send it again."
+    ],
+    "guide": [
+        "If you see \"the office was updated while I was working\", just send the same message again."
+    ]
+}

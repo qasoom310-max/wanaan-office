@@ -271,6 +271,28 @@ class ChatTest extends TestCase
         $this->assertSame($owner->id, Message::where('agent', 'sec')->sole()->owner_id);
     }
 
+    public function test_a_deploy_closes_the_turns_it_cut_off_at_once(): void
+    {
+        $owner = User::factory()->owner()->create();
+        // Working when the files were swapped: closed now, not after 10 minutes.
+        $cut = AgentRun::create(['agent' => 'mkt', 'channel' => 'secretary', 'owner_id' => $owner->id, 'status' => AgentRun::WORKING, 'claimed_at' => now()->subMinutes(2), 'heartbeat_at' => now()->subMinutes(2)]);
+        // Started a moment ago, on the new files: left alone.
+        $fresh = AgentRun::create(['agent' => 'sec', 'channel' => 'secretary', 'owner_id' => $owner->id, 'status' => AgentRun::WORKING, 'claimed_at' => now(), 'heartbeat_at' => now()]);
+        // Never started: resumeUnclaimed() picks it up, so it is not closed.
+        $unclaimed = AgentRun::create(['agent' => 'acc', 'channel' => 'everyone', 'status' => AgentRun::WAITING, 'heartbeat_at' => now()->subMinutes(2)]);
+        $done = AgentRun::create(['agent' => 'it', 'channel' => 'everyone', 'status' => AgentRun::DONE, 'claimed_at' => now()->subHour(), 'heartbeat_at' => now()->subHour()]);
+
+        $this->artisan('office:after-deploy')->expectsOutputToContain('Turns cut off by the update: 1')->assertSuccessful();
+
+        $this->assertSame(AgentRun::FAILED, $cut->fresh()->status);
+        $this->assertStringContainsString('the office was updated while I was working', Message::where('agent', 'mkt')->sole()->body);
+        $this->assertSame($owner->id, Message::where('agent', 'mkt')->sole()->owner_id);
+        $this->assertSame(AgentRun::WORKING, $fresh->fresh()->status);
+        $this->assertSame(AgentRun::WAITING, $unclaimed->fresh()->status);
+        $this->assertSame(AgentRun::DONE, $done->fresh()->status);
+        $this->assertSame(1, Message::whereNotNull('agent')->count());
+    }
+
     public function test_turns_that_were_never_started_are_picked_up_later(): void
     {
         $owner = User::factory()->owner()->create();
