@@ -67,7 +67,7 @@ class SeoClient
             $response = Http::withToken((string) Setting::read(self::KEY))->acceptJson()->timeout(120)
                 ->send($method, rtrim((string) Setting::read(self::URL), '/').'/api/office/v1/projects/'.$project.'/'.ltrim($path, '/'), ['json' => $body]);
         } catch (ConnectionException) {
-            throw new ErpProblem('the SEO system could not be reached or did not answer in time; a long research may still be finishing, so check seo_research or seo_rankings before trying again');
+            throw new ErpProblem('the SEO system could not be reached or did not answer in time; a research may still be finishing, so wait two minutes and check seo_research or seo_rankings before trying again. This never stops the weekly rank tracking, which the SEO system runs every night by itself');
         }
 
         // Refusals the agent can act on, with the SEO system's reason: a conflict, a rule, the
