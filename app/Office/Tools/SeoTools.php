@@ -203,6 +203,61 @@ class SeoTools
         ];
     }
 
+    /**
+     * The Marketing Manager's own research (owner, 2026-12-10): add competitors (free) and buy
+     * search data from the SEO system's DataForSEO account, within a monthly budget the SEO system
+     * holds. Everything is listed on the project's "AI office activity" page there.
+     *
+     * @return list<AgentTool>
+     */
+    public function research(): array
+    {
+        $projects = $this->seo->writeProjects();
+        if ($projects === []) {
+            return [];
+        }
+        $note = ' Only in project(s) '.implode(', ', $projects).'; give project_id.';
+        $pid = ['type' => 'integer', 'description' => 'The SEO project: one of '.implode(', ', $projects).'.'];
+        $p = static fn (array $in): ?int => isset($in['project_id']) && is_numeric($in['project_id']) ? (int) $in['project_id'] : null;
+        $paid = ' Paid from a monthly research budget (the answer shows what is left); a look bought in the last 7 days comes back free. Search the web for opinions; use this for real numbers, and never make numbers up.';
+        $place = [
+            'country' => ['type' => 'string', 'enum' => ['BH', 'SA', 'AE', 'KW', 'QA', 'OM'], 'description' => 'Country of the searchers. Default BH.'],
+            'language' => ['type' => 'string', 'enum' => ['en', 'ar'], 'description' => 'Default: ar for Arabic words, else en.'],
+        ];
+
+        return [
+            new AgentTool('seo_research', 'Before researching: the research budget left this month, the competitors followed (and whether their websites are read), the websites already looked at and the search-idea lists already bought. Free.'.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid], 'required' => ['project_id']],
+                fn (): string => 'Opening the SEO system: research so far',
+                fn (array $in): string => $this->json($this->seo->get('projects/'.(int) ($p($in) ?? $projects[0]).'/research'))),
+            new AgentTool('seo_add_competitor', 'Add a competitor website to follow. Free: the SEO system reads its website and compares it with ours. At most a few, the ones we really compete with; never our own sites.'.$note,
+                ['type' => 'object', 'properties' => [
+                    'project_id' => $pid,
+                    'name' => ['type' => 'string', 'description' => 'The business name.'],
+                    'website' => ['type' => 'string', 'description' => 'Its home page, https://…'],
+                    'notes' => ['type' => 'string', 'description' => 'Why it is a competitor.'],
+                ], 'required' => ['name', 'website']],
+                fn (array $in): string => 'Adding a competitor: '.mb_substr((string) ($in['name'] ?? ''), 0, 60),
+                fn (array $in): string => $this->json($this->seo->write('POST', 'competitors', array_filter(['name' => $in['name'] ?? '', 'website' => $in['website'] ?? '', 'notes' => $in['notes'] ?? null], fn ($v): bool => $v !== null && $v !== ''), $p($in)))),
+            new AgentTool('seo_keyword_lookup', 'One search in depth: how many people make it each month, the last 12 months, cost per click, difficulty, intent, and Google’s top 10 as seen from that country (each with its text and the price it shows, if any) with the questions people ask. Call once per country and language. About 2 US cents.'.$paid.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid, 'keyword' => ['type' => 'string'], ...$place], 'required' => ['keyword']],
+                fn (array $in): string => 'Researching a search: '.mb_substr((string) ($in['keyword'] ?? ''), 0, 60),
+                fn (array $in): string => $this->json($this->seo->write('POST', 'research/keyword', array_filter(['keyword' => $in['keyword'] ?? '', 'country' => $in['country'] ?? null, 'language' => $in['language'] ?? null]), $p($in)))),
+            new AgentTool('seo_keyword_ideas', 'New search ideas from 1–20 starting searches, each with monthly volume and cost per click (up to 100, most searched first). About 9 US cents a list.'.$paid.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid, 'seeds' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Starting searches, up to 10 words each.'], ...$place], 'required' => ['seeds']],
+                fn (array $in): string => 'Finding search ideas',
+                fn (array $in): string => $this->json($this->seo->write('POST', 'research/ideas', array_filter(['seeds' => array_values((array) ($in['seeds'] ?? [])), 'country' => $in['country'] ?? null, 'language' => $in['language'] ?? null]), $p($in)))),
+            new AgentTool('seo_website_keywords', 'The Google searches a website is found for (a competitor\'s or ours): position, monthly volume and the page that shows, most searched first (up to 100). About 11 US cents.'.$paid.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid, 'website' => ['type' => 'string', 'description' => 'e.g. rival.com'], ...$place], 'required' => ['website']],
+                fn (array $in): string => 'Researching a website: '.mb_substr((string) ($in['website'] ?? ''), 0, 60),
+                fn (array $in): string => $this->json($this->seo->write('POST', 'research/website', array_filter(['website' => $in['website'] ?? '', 'country' => $in['country'] ?? null, 'language' => $in['language'] ?? null]), $p($in)))),
+            new AgentTool('seo_track_searches', 'Put up to 10 searches on the weekly Google rank tracking for one country and language (call once per country), e.g. on the day a page about them goes live. Each is checked now (our position and page) and then every week. The first check comes from the research budget; tracking keeps costing a little each week, so track only searches we really target. Max 50 tracked per project.'.$note,
+                ['type' => 'object', 'properties' => ['project_id' => $pid, 'keywords' => ['type' => 'array', 'items' => ['type' => 'string']], ...$place], 'required' => ['keywords']],
+                fn (array $in): string => 'Adding searches to the weekly tracking',
+                fn (array $in): string => $this->json($this->seo->write('POST', 'research/track', array_filter(['keywords' => array_values((array) ($in['keywords'] ?? [])), 'country' => $in['country'] ?? null, 'language' => $in['language'] ?? null]), $p($in)))),
+        ];
+    }
+
     private function json(mixed $value): string
     {
         return (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

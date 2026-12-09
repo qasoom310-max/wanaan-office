@@ -64,13 +64,16 @@ class SeoClient
         }
 
         try {
-            $response = Http::withToken((string) Setting::read(self::KEY))->acceptJson()->timeout(30)
+            $response = Http::withToken((string) Setting::read(self::KEY))->acceptJson()->timeout(120)
                 ->send($method, rtrim((string) Setting::read(self::URL), '/').'/api/office/v1/projects/'.$project.'/'.ltrim($path, '/'), ['json' => $body]);
         } catch (ConnectionException) {
             throw new ErpProblem('the SEO system could not be reached');
         }
 
-        if ($response->status() === 409 || $response->status() === 422) {
+        // Refusals the agent can act on, with the SEO system's reason: a conflict, a rule, the
+        // research budget used up (402), another research still running (429), the data service
+        // failing (502) or not connected (503).
+        if (in_array($response->status(), [402, 409, 422, 429, 502, 503], true)) {
             $errors = $response->json('errors');
 
             return ['refused' => $response->json('error') ?? (is_array($errors) ? implode(' ', array_merge(...array_values($errors))) : 'refused')];

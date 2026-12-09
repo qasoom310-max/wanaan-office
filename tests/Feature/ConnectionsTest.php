@@ -128,6 +128,28 @@ class ConnectionsTest extends TestCase
         ($mkt['seo_plan_article']->run)(['project_id' => 5, 'kind' => 'page', 'subject' => 'x', 'language' => 'en', 'scheduled_on' => '2027-01-10']);
     }
 
+    public function test_only_the_marketing_manager_researches_and_a_used_up_budget_comes_back_as_a_refusal(): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Setting::write(SeoClient::WRITE_PROJECT, '1');
+        Http::fake([
+            'seo.test/api/office/v1/projects/1/research/keyword' => Http::response(['error' => 'This month’s research budget is used up: $30.00 of $30.00.'], 402),
+            'seo.test/api/office/v1/projects/1/research/track' => Http::response(['added' => [['keyword' => 'car rental bahrain', 'position' => 4]]]),
+        ]);
+
+        $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_track_searches'];
+        $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
+        foreach ($research as $tool) {
+            $this->assertTrue($mkt->has($tool), $tool);
+            $this->assertNotContains($tool, $this->toolNames('it'), "it: {$tool}");
+        }
+
+        $this->assertStringContainsString('budget is used up', ($mkt['seo_keyword_lookup']->run)(['keyword' => 'car rental bahrain', 'country' => 'SA']));
+        $this->assertStringContainsString('"position":4', ($mkt['seo_track_searches']->run)(['keywords' => ['car rental bahrain'], 'country' => 'SA', 'language' => 'en']));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/track') && $request['country'] === 'SA' && $request['keywords'] === ['car rental bahrain']);
+    }
+
     public function test_the_marketing_manager_reads_his_playbook(): void
     {
         $text = app(Instructions::class)->agent('mkt', Message::EVERYONE);
