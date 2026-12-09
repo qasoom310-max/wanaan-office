@@ -136,6 +136,9 @@ class ConnectionsTest extends TestCase
         Http::fake([
             'seo.test/api/office/v1/projects/1/research/keyword' => Http::response(['error' => 'This month’s research budget is used up: $30.00 of $30.00.'], 402),
             'seo.test/api/office/v1/projects/1/research/track' => Http::response(['added' => [['keyword' => 'car rental bahrain', 'position' => 4]]]),
+            // Asked too often, and an error part-way: both come back with the SEO system's own words.
+            'seo.test/api/office/v1/projects/1/research/ideas' => Http::response(['message' => 'Too Many Attempts.'], 429),
+            'seo.test/api/office/v1/projects/1/research/website' => Http::response(['error' => 'The SEO system hit an error while researching. What was bought so far is counted.'], 500),
         ]);
 
         $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_track_searches'];
@@ -146,6 +149,8 @@ class ConnectionsTest extends TestCase
         }
 
         $this->assertStringContainsString('budget is used up', ($mkt['seo_keyword_lookup']->run)(['keyword' => 'car rental bahrain', 'country' => 'SA']));
+        $this->assertStringContainsString('Too Many Attempts', ($mkt['seo_keyword_ideas']->run)(['seeds' => ['car rental bahrain']]));
+        $this->assertStringContainsString('bought so far is counted', ($mkt['seo_website_keywords']->run)(['website' => 'rival.example']));
         $this->assertStringContainsString('"position":4', ($mkt['seo_track_searches']->run)(['keywords' => ['car rental bahrain'], 'country' => 'SA', 'language' => 'en']));
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/track') && $request['country'] === 'SA' && $request['keywords'] === ['car rental bahrain']);
     }
