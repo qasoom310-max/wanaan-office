@@ -1,20 +1,26 @@
 name: Office timer (every 10 minutes)
 
-# This Hostinger account cannot change cron over SSH, so GitHub runs the office's
-# catch-up beat: stuck agent turns, waiting turns, website emails. Prints counts only.
+# This Hostinger account cannot change cron over SSH, and GitHub only fires short
+# scheduled runs about twice a day. So one run stays alive for ~5h40m, beats the
+# office every 10 minutes, then starts the next run itself. The schedule below is
+# only a safety net that restarts the chain if it ever breaks. Prints counts only.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 concurrency:
   group: office-timer
   cancel-in-progress: false
 
+permissions:
+  actions: write
+  contents: read
+
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 355
     env:
       PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
     steps:
@@ -24,8 +30,22 @@ jobs:
       - run: |
           mkdir -p ~/.ssh
           ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
-      - name: Tick
+      - name: Beat every 10 minutes
+        env:
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
-            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "cd ${{ secrets.DEPLOY_PATH }} && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null & sleep 20; cat ${{ secrets.DEPLOY_PATH }}/storage/logs/tick.log 2>/dev/null | tail -5"
+          end=$(( $(date +%s) + 340*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            echo "--- beat $(date -u +%H:%M)Z"
+            ssh -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 "$SSH_TARGET" \
+              "cd $DEPLOY_PATH && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null & sleep 20; tail -3 $DEPLOY_PATH/storage/logs/tick.log 2>/dev/null" \
+              || echo "beat failed, trying again next round"
+            sleep 580
+          done
+      - name: Start the next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run office-timer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"

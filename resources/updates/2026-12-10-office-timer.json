@@ -1,0 +1,16 @@
+{
+    "area": "office",
+    "title": "The agents now work on their own, even when the office is closed",
+    "points": [
+        "The office now wakes up every 10 minutes by itself, day and night.",
+        "Weekly jobs, follow-ups between agents and website emails now happen on time, even when nobody has the office open."
+    ],
+    "details": [
+        "Before, the office's timer only ran about twice a day. The agents mostly worked while someone had the office open, so weekly jobs arrived hours late and it looked like nobody was working when you were not chatting with them.",
+        "Now the timer runs every 10 minutes all day. Agents still act at their set times (for example the owner report on Thursday at 15:00) and when someone messages them. They do not work non-stop, so the AI budget is not used up faster."
+    ],
+    "guide": [
+        "Nothing to do. Open Settings and look at Office timer: \"Last ran\" should always be less than about 10 minutes ago.",
+        "If it says more than 45 minutes, a red warning appears on your desk. Tell IT."
+    ]
+}
