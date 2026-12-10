@@ -19,4 +19,5 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "echo HOME=\$HOME; echo '--- domains:'; ls ~/domains 2>/dev/null; echo '--- deploy path:'; echo $DEPLOY_PATH | sed \"s|\$HOME|~|\"; echo '--- kaleem:'; ls -la ~/domains/kaleemperfume.com 2>/dev/null; ls ~/domains/kaleemperfume.com/public_html 2>/dev/null | head -20; echo '--- office root:'; ls -a $DEPLOY_PATH | head -40; echo '--- parent of office:'; ls \$(dirname $DEPLOY_PATH) | head -20; echo '--- quota:'; du -sh ~ 2>/dev/null | tail -1"
+            "echo '--- wp-cli:'; which wp; wp --version 2>&1 | head -1; cd ~/domains/kaleemperfume.com/public_html && echo '--- kaleem plugins:' && wp plugin list --status=active --field=name 2>&1 | head -40; echo '--- kaleem theme:'; wp theme list --status=active --field=name 2>&1; echo '--- kaleem langs/counts:'; wp post list --post_type=page --format=count 2>&1; wp post list --post_type=product --format=count 2>&1; wp post list --post_type=post --format=count 2>&1; wp option get siteurl 2>&1; echo '--- wanaan office user plugin in wanaan wp:'; cd ~/domains/wanaan-bh.com/public_html && wp plugin list --field=name 2>&1 | grep -i office"
+
