@@ -125,7 +125,11 @@ jobs:
               echo "The office already has its SEO project ($OWN); key left as it is."
             else
               # The new key keeps whatever the old one could read and write; the old one is revoked only after.
+              # Kaleem's website may already have a project in the SEO system: that one is the office's own.
+              EXISTING=$(cd "$SEO" && $PHP artisan tinker --execute='echo App\Models\Project::query()->whereNotNull("website")->orderBy("id")->get()->first(fn ($p) => preg_replace("/^www\./", "", strtolower((string) parse_url($p->website, PHP_URL_HOST))) === "kaleemperfume.com")?->id;' 2>/dev/null | tr -cd '0-9')
+              [ -n "$EXISTING" ] && echo "Kaleem's existing SEO project ($EXISTING) becomes the office's own."
               CARRY=$(cd "$SEO" && N="$SEO_NAME" $PHP artisan tinker --execute='$k = App\Models\OfficeKey::query()->where("name", getenv("N"))->whereNull("revoked_at")->latest("id")->first(); if ($k) { echo implode(" ", array_merge(array_map(fn ($i) => "--project=".$i, $k->project_ids), array_map(fn ($i) => "--write=".$i, $k->writeIds()))); }' 2>/dev/null | grep -oE -- '--(project|write)=[0-9]+' | tr '\n' ' ')
+              [ -n "$EXISTING" ] && CARRY="$CARRY --project=$EXISTING --write=$EXISTING"
               OUT=$(cd "$SEO" && $PHP artisan office:key create "$SEO_NAME" --may-create=1 $CARRY 2>&1)
               KEY=$(printf '%s\n' "$OUT" | grep -oE 'seo_office_[0-9a-f]{64}' | head -1)
               NEWID=$(printf '%s\n' "$OUT" | grep -oE 'Key #[0-9]+' | head -1 | tr -cd '0-9')
