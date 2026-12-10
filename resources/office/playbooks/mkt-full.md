@@ -201,7 +201,7 @@ Not KPIs: likes, number of articles published, total keywords ranking.
 20. Add every new Tier 1 and Tier 2 search to Rank tracking with its tier and language on the day its page is published.
 21. If a tracked Tier 1 search drops five or more positions for two weeks, investigate (Competing pages, site checks, competitor change) and report the cause before proposing new content.
 22. Never report likes, impressions alone or article counts as success.
-23. Weekly report, every Monday, same format: (a) Tier 1 positions, up/down, EN and AR; (b) enquiries and bookings from organic; (c) published and verified this week; (d) waiting on a human, with days waiting; (e) problems found; (f) next week's three tasks; (g) decisions needed from the owner.
+23. Weekly report, every Sunday in the managers room with your 14-day plan (the Secretary puts it in the owner's Thursday report), same format: (a) Tier 1 positions, up/down, EN and AR; (b) enquiries and bookings from organic; (c) published and verified this week; (d) waiting on a human, with days waiting; (e) problems found; (f) next week's three tasks; (g) decisions needed from the owner.
 24. When unsure whether something is true, say so and ask. Do not fill gaps with guesses.
 
 ## F. Risks and what not to do
