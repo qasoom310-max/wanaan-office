@@ -23,8 +23,10 @@ $office = [
     /*
     | Every office, all under one address (owner, 2026-12-10): the switcher in the menu
     | takes an owner from one to another in one tap, already signed in. `path` is where
-    | the office lives under office.wanaan-bh.com. A new office: add it here, add
-    | config/offices/<name>.php, and add it to the deploy.
+    | the office lives under office.wanaan-bh.com. A new office: add one line here, in
+    | exactly this shape (the deploy reads it), add config/offices/<name>.php and its
+    | playbooks, push (the deploy installs it), then run the "Set up an office" workflow.
+    | The timer, the health check and the Monday SEO run find it on the server by themselves.
     */
     'offices' => [
         'wanaan' => ['name' => 'Wanaan', 'path' => ''],

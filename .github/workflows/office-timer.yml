@@ -36,14 +36,14 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          # Kaleem's office (same code, its own folder) beats too, from the moment it is installed.
-          KALEEM_PATH: offices/kaleem
+          # Every other office (Kaleem, Master, ...: ~/offices/<name> with OFFICE_PROFILE=<name>)
+          # beats too, from the moment it is installed.
         run: |
           end=$(( $(date +%s) + 340*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do
             echo "--- beat $(date -u +%H:%M)Z"
             ssh -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 "$SSH_TARGET" \
-              "K=$KALEEM_PATH; grep -qs '^OFFICE_PROFILE=kaleem' \$K/.env || K=''; for d in $DEPLOY_PATH \$K; do (cd \$d && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null &); done; sleep 20; for d in $DEPLOY_PATH \$K; do tail -2 \$d/storage/logs/tick.log 2>/dev/null; done" \
+              "O=''; for K in \$HOME/offices/*/; do n=\$(basename \$K); grep -qs \"^OFFICE_PROFILE=\$n\$\" \${K}.env && O=\"\$O \$K\"; done; for d in $DEPLOY_PATH \$O; do (cd \$d && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null &); done; sleep 20; for d in $DEPLOY_PATH \$O; do tail -2 \$d/storage/logs/tick.log 2>/dev/null; done" \
               || echo "beat failed, trying again next round"
             sleep 580
           done

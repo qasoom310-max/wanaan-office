@@ -61,6 +61,24 @@ class OtherOfficeTest extends TestCase
         $this->assertStringNotContainsString('wanaan-bh.com', $prompt);
     }
 
+    /**
+     * The deploy (deploy.yml, job "offices") finds the offices by reading config/office.php
+     * with this pattern; an office it cannot read would never be deployed or set up.
+     */
+    public function test_every_office_can_be_found_by_the_deploy_and_has_its_settings(): void
+    {
+        preg_match_all("/^ *'([a-z0-9-]+)' => \\['name' => '[^']+', 'path' => '\\/[a-z0-9-]+'\\],/m", (string) file_get_contents(config_path('office.php')), $found);
+
+        $others = array_values(array_diff(array_keys(config('office.offices')), ['wanaan']));
+        $this->assertContains('kaleem', $others);
+        $this->assertSame($others, $found[1]);
+        $this->assertStringContainsString("grep -oE \"^ *'[a-z0-9-]+' => \\['name' => '[^']+', 'path' => '/[a-z0-9-]+'\\],\" config/office.php", (string) file_get_contents(base_path('.github/workflows/deploy.yml')));
+        foreach ($others as $office) {
+            $this->assertSame('/'.$office, config("office.offices.{$office}.path"), 'An office answers at /<its name>.');
+            $this->assertFileExists(config_path("offices/{$office}.php"));
+        }
+    }
+
     public function test_asking_a_colleague_names_only_researchers_this_office_has(): void
     {
         // Wanaan's Gulf Planner is paused, so nobody is sent to him.

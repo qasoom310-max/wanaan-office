@@ -58,44 +58,57 @@ jobs:
       - name: Run the tests
         run: php -d memory_limit=2G artisan test --compact
 
+  # Which offices to deploy: Wanaan's, plus every office listed in config/office.php ('offices').
+  # Another office (Kaleem, Master, ...) is the same code in ~/offices/<name> (outside every web
+  # folder) with OFFICE_PROFILE=<name>; its public folder is linked into Wanaan's as public/<name>,
+  # so it answers at office.wanaan-bh.com/<name>. Adding an office = one line in config/office.php
+  # and its config/offices/<name>.php (OtherOfficeTest checks the line can be read here).
+  offices:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+      mounts: ${{ steps.list.outputs.mounts }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          names=$(grep -oE "^ *'[a-z0-9-]+' => \['name' => '[^']+', 'path' => '/[a-z0-9-]+'\]," config/office.php | grep -oE "^ *'[a-z0-9-]+'" | tr -d " '")
+          matrix='{"office":"wanaan","site":"office.wanaan-bh.com","path":""}'
+          mounts=''
+          for n in $names; do
+            matrix="$matrix,{\"office\":\"$n\",\"site\":\"office.wanaan-bh.com/$n\",\"path\":\"offices/$n\"}"
+            mounts="$mounts --exclude=/public/$n"
+          done
+          echo "Offices: wanaan $names"
+          echo "matrix={\"include\":[$matrix]}" >> "$GITHUB_OUTPUT"
+          echo "mounts=$mounts" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Deploy to Hostinger (${{ matrix.office }})
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, offices]
     # Off until the repository variable DEPLOY_ENABLED is set to "true" (after the secrets are in place).
-    # Kaleem's office (owner, 2026-12-10) is the same code in its own folder, with OFFICE_PROFILE=kaleem;
-    # it deploys only once the repository variable KALEEM_ENABLED is "true".
     if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
     strategy:
       fail-fast: false
       max-parallel: 1
-      matrix:
-        include:
-          - office: wanaan
-            site: office.wanaan-bh.com
-            path: ''
-          # Another office: its code in ~/offices/<name> (outside every web folder), its public
-          # folder linked into Wanaan's as public/<name>, so it answers at office.wanaan-bh.com/<name>.
-          # Also add --exclude='/public/<name>' to the rsync below, or Wanaan's deploy removes the link.
-          - office: kaleem
-            site: office.wanaan-bh.com/kaleem
-            path: offices/kaleem
+      matrix: ${{ fromJSON(needs.offices.outputs.matrix) }}
     env:
       # The server's command-line PHP must be 8.4 or newer. Set the repository variable PHP_BIN
       # (for example /opt/alt/php84/usr/bin/php) when plain "php" on the server is older.
       PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
       OFFICE: ${{ matrix.office }}
-      SKIP: ${{ matrix.office == 'kaleem' && vars.KALEEM_ENABLED != 'true' }}
+      # The other offices' links inside Wanaan's public folder: Wanaan's rsync must not delete them.
+      MOUNTS: ${{ needs.offices.outputs.mounts }}
       DEST: ${{ matrix.path || secrets.DEPLOY_PATH }}
       SITE_URL: ${{ matrix.office == 'wanaan' && (vars.SITE_URL || 'https://office.wanaan-bh.com') || format('https://{0}', matrix.site) }}
       WANAAN_PATH: ${{ secrets.DEPLOY_PATH }}
 
     steps:
       - uses: actions/checkout@v4
-        if: env.SKIP != 'true'
 
       - name: Setup PHP 8.4
-        if: env.SKIP != 'true'
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -104,30 +117,25 @@ jobs:
           tools: composer:v2
 
       - name: Composer install (production)
-        if: env.SKIP != 'true'
         run: composer install --no-dev --optimize-autoloader --no-progress --prefer-dist --no-interaction
 
       - name: Take the frontend built by the test job
-        if: env.SKIP != 'true'
         uses: actions/download-artifact@v4
         with:
           name: vite-build
           path: public/build
 
       - name: Setup SSH agent
-        if: env.SKIP != 'true'
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
       - name: Trust the server's SSH host key
-        if: env.SKIP != 'true'
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
 
       - name: Refuse a server whose PHP is too old
-        if: env.SKIP != 'true'
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
@@ -135,13 +143,11 @@ jobs:
 
       # The server keeps its own settings, database, keys, uploads, logs and sessions: none are overwritten or deleted.
       - name: Make the office's folder
-        if: env.SKIP != 'true'
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p $DEST"
 
       - name: Rsync to Hostinger
-        if: env.SKIP != 'true'
         run: |
           rsync -az --delete \
             --exclude='.git/' \
@@ -159,12 +165,11 @@ jobs:
             --exclude='storage/framework/testing/' \
             --exclude='public/storage' \
             --exclude='public/hot' \
-            --exclude='/public/kaleem' \
+            $MOUNTS \
             -e "ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
             ./ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:$DEST/
 
       - name: Remote post-deploy
-        if: env.SKIP != 'true'
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
@@ -191,14 +196,12 @@ jobs:
              $PHP_BIN artisan office:after-deploy"
 
       - name: Check the site answers
-        if: env.SKIP != 'true'
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE_URL/login")
           echo "Login page answered $code"
           test "$code" = "200"
 
       - name: Check private files cannot be downloaded
-        if: env.SKIP != 'true'
         run: |
           for path in .env database/database.sqlite composer.json storage/logs/laravel.log; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE_URL/$path")
