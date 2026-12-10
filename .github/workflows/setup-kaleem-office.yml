@@ -58,9 +58,12 @@ jobs:
           K="$HOME/domains/kaleemperfume.com/public_html/__office"
           SHOP="$HOME/domains/kaleemperfume.com/public_html"
           SEO_NAME='AI office (office.kaleemperfume.com)'
+          W=$(cd "$W" && pwd) || { echo "Wanaan office folder not found."; exit 1; }
           [ -f "$K/artisan" ] && [ -f "$K/.env" ] || { echo "The Kaleem office is not deployed yet (set KALEEM_ENABLED and run the deploy)."; exit 1; }
           grep -q '^OFFICE_PROFILE=kaleem$' "$K/.env" || { echo "The Kaleem office's .env does not say OFFICE_PROFILE=kaleem."; exit 1; }
           art() { (cd "$K" && $PHP artisan "$@"); }
+          # The office opened this month: no monthly report for last month, when it did not exist.
+          (cd "$K" && $PHP artisan tinker --execute='if (App\Models\Setting::read("routine:monthly-reports") === null) { App\Models\Setting::write("routine:monthly-reports", now("Asia/Bahrain")->subMonthNoOverflow()->format("Y-m")); }' >/dev/null 2>&1)
 
           # Replace or add one .env line; the value is never printed.
           set_env() {
@@ -105,16 +108,26 @@ jobs:
           if [ "$DO_SEO" = "true" ]; then
             SEO=$(find_seo) || { echo "SEO system not found."; exit 1; }
             (cd "$SEO" && $PHP artisan migrate --force >/dev/null 2>&1)
-            # Only one live key per office.
-            (cd "$SEO" && N="$SEO_NAME" $PHP artisan tinker --execute='App\Models\OfficeKey::query()->where("name", getenv("N"))->whereNull("revoked_at")->update(["revoked_at" => now()]);' >/dev/null 2>&1)
-            OUT=$(cd "$SEO" && $PHP artisan office:key create "$SEO_NAME" --may-create=1 2>&1)
-            KEY=$(printf '%s\n' "$OUT" | grep -oE 'seo_office_[0-9a-f]{64}' | head -1)
-            [ -n "$KEY" ] || { echo "The SEO system did not create a key."; exit 1; }
-            (cd "$K" && OFFICE_SEO_KEY="$KEY" $PHP artisan office:connect-seo https://seo.wanaan-bh.com >/dev/null) || { echo "Could not connect the SEO system."; exit 1; }
-            unset KEY OUT
-            # The key changed: forget the old project so it is found again with this key.
-            (cd "$K" && $PHP artisan tinker --execute='App\Models\Setting::write("seo_own_project", null);' >/dev/null 2>&1)
-            art office:seo-project
+            (cd "$SEO" && $PHP artisan office:key --help 2>/dev/null | grep -q -- '--may-create') || { echo "The SEO system is not updated yet (no --may-create). Deploy it first."; exit 1; }
+            OWN=$(cd "$K" && $PHP artisan tinker --execute='echo App\Models\Setting::read("seo_own_project") ?? "";' 2>/dev/null | tr -cd '0-9')
+            if [ -n "$OWN" ]; then
+              echo "The office already has its SEO project ($OWN); key left as it is."
+            else
+              # The new key keeps whatever the old one could read and write; the old one is revoked only after.
+              CARRY=$(cd "$SEO" && N="$SEO_NAME" $PHP artisan tinker --execute='$k = App\Models\OfficeKey::query()->where("name", getenv("N"))->whereNull("revoked_at")->latest("id")->first(); if ($k) { echo implode(" ", array_merge(array_map(fn ($i) => "--project=".$i, $k->project_ids), array_map(fn ($i) => "--write=".$i, $k->writeIds()))); }' 2>/dev/null | grep -oE -- '--(project|write)=[0-9]+' | tr '\n' ' ')
+              OUT=$(cd "$SEO" && $PHP artisan office:key create "$SEO_NAME" --may-create=1 $CARRY 2>&1)
+              KEY=$(printf '%s\n' "$OUT" | grep -oE 'seo_office_[0-9a-f]{64}' | head -1)
+              NEWID=$(printf '%s\n' "$OUT" | grep -oE 'Key #[0-9]+' | head -1 | tr -cd '0-9')
+              [ -n "$KEY" ] && [ -n "$NEWID" ] || { echo "The SEO system did not create a key."; exit 1; }
+              WRITES=$(printf '%s' "$CARRY" | grep -oE -- '--write=[0-9]+' | tr '\n' ' ')
+              (cd "$K" && OFFICE_SEO_KEY="$KEY" $PHP artisan office:connect-seo https://seo.wanaan-bh.com $WRITES >/dev/null) || { echo "Could not connect the SEO system."; exit 1; }
+              unset KEY OUT
+              (cd "$SEO" && N="$SEO_NAME" ID="$NEWID" $PHP artisan tinker --execute='App\Models\OfficeKey::query()->where("name", getenv("N"))->whereNull("revoked_at")->where("id", "!=", (int) getenv("ID"))->update(["revoked_at" => now()]);' >/dev/null 2>&1)
+              art office:seo-project
+            fi
+            # The Wanaan office may also open projects, each on the owner's Yes (owner, 2026-12-10).
+            WID=$(cd "$SEO" && $PHP artisan tinker --execute='echo App\Models\OfficeKey::query()->where("name", "AI office (office.wanaan-bh.com)")->whereNull("revoked_at")->latest("id")->value("id");' 2>/dev/null | tr -cd '0-9')
+            [ -n "$WID" ] && (cd "$SEO" && $PHP artisan office:key allow "$WID" --may-create=2 >/dev/null 2>&1) && echo "The Wanaan office may open up to 2 SEO projects (each on the owner's Yes)."
           fi
 
           if [ "$DO_PICTURES" = "true" ]; then
@@ -132,7 +145,11 @@ jobs:
             cp "$K/wp-plugin/wanaan-office-it/wanaan-office-it.php" wp-content/plugins/wanaan-office-it/
             wp plugin activate wanaan-office-it --quiet 2>&1 | tail -1
             # A user only for the IT Manager: Shop manager, never an administrator.
-            wp user get office-it --field=ID >/dev/null 2>&1 || wp user create office-it office-it@kaleemperfume.com --role=shop_manager --quiet || { echo "Could not create the WordPress user."; exit 1; }
+            # Its sign-in password is random and never shown (wp-cli prints a generated one even with --quiet);
+            # the office uses only the application password below.
+            if ! wp user get office-it --field=ID >/dev/null 2>&1; then
+              wp user create office-it office-it@kaleemperfume.com --role=shop_manager --user_pass="$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')" --porcelain >/dev/null 2>&1 || { echo "Could not create the WordPress user."; exit 1; }
+            fi
             [ "$(wp user get office-it --field=roles)" = "shop_manager" ] || { echo "The WordPress user office-it is not a Shop manager; fix it by hand."; exit 1; }
             # One live application password for the office.
             for uuid in $(wp user application-password list office-it --name='Kaleem Office' --field=uuid 2>/dev/null); do wp user application-password delete office-it "$uuid" --quiet; done

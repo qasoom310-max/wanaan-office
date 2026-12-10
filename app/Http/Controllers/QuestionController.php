@@ -75,7 +75,7 @@ class QuestionController extends Controller
             $result = ['refused' => $problem->getMessage()];
         }
         if (isset($result['refused'])) {
-            throw ValidationException::withMessages(['answer' => 'Not opened: '.rtrim($result['refused'], '.').'. The question stays open.']);
+            throw ValidationException::withMessages(['answer' => 'Not opened. The SEO system says: "'.rtrim($result['refused'], '.').'". The question stays open: answer No, or try again once it is allowed.']);
         }
 
         return 'Yes: '.($result['created'] ? 'opened' : 'it already existed as').' project '.$result['id'].' in the SEO system.';

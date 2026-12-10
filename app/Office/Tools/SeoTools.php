@@ -282,6 +282,14 @@ class SeoTools
                 if ($name === '' || $why === '' || $host === null || ! preg_match('#^https?://#i', $website) || mb_strlen($website) > 255 || mb_strlen($name) > 255) {
                     return 'Not asked: give a name, a full website address starting with https:// and why.';
                 }
+                // The owner reads the host, so an address that hides another site (user@host) is refused.
+                if (parse_url($website, PHP_URL_USER) !== null || parse_url($website, PHP_URL_PASS) !== null) {
+                    return 'Not asked: give the plain website address (no name or "@" before the site).';
+                }
+                if (Question::where('agent', $agent)->whereNull('answered_at')->where('action', Question::OPEN_SEO_PROJECT)->count() >= Question::OPEN_PER_AGENT) {
+                    return 'Not asked: you already have '.Question::OPEN_PER_AGENT.' project requests waiting for the owner.';
+                }
+                $website = 'https://'.$host;
 
                 try {
                     foreach ($this->seo->get('projects')['data'] ?? [] as $project) {
@@ -301,7 +309,7 @@ class SeoTools
 
                 Question::create([
                     'agent' => $agent,
-                    'question' => 'Open a new project in the SEO system for '.$website.' ("'.mb_substr($name, 0, 80).'")?',
+                    'question' => 'Open a new project in the SEO system for '.$host.' ("'.mb_substr($name, 0, 80).'")?',
                     'why' => mb_substr($why, 0, 500),
                     'action' => Question::OPEN_SEO_PROJECT,
                     'action_data' => ['name' => mb_substr($name, 0, 255), 'website' => $website],

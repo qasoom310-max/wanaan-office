@@ -72,6 +72,14 @@ class SeoProjectTest extends TestCase
         $this->assertNull(Setting::read('seo_own_project'));
     }
 
+    public function test_a_project_that_already_existed_is_read_only_for_the_office(): void
+    {
+        Http::fake(['*' => Http::response(['data' => ['id' => 5, 'name' => 'Shop', 'website' => 'https://shop.test'], 'created' => false])]);
+
+        $this->assertSame(['id' => 5, 'created' => false], app(SeoClient::class)->openProject('Shop', 'https://shop.test'));
+        $this->assertSame([], app(SeoClient::class)->writeProjects());
+    }
+
     public function test_an_agent_asks_and_the_project_opens_only_on_the_owners_yes(): void
     {
         Http::fake(function (Request $request) {
@@ -82,6 +90,7 @@ class SeoProjectTest extends TestCase
 
         $this->assertStringStartsWith('Not asked', $this->request(['name' => 'Wanaan', 'website' => 'https://www.wanaan-bh.com', 'why' => 'x']), 'A website that has a project is not asked for again.');
         $this->assertStringStartsWith('Not asked', $this->request(['name' => 'Shop', 'website' => 'shop.test', 'why' => 'x']));
+        $this->assertStringStartsWith('Not asked', $this->request(['name' => 'Shop', 'website' => 'https://wanaan-bh.com@evil.test/', 'why' => 'x']), 'An address that hides another site is refused.');
         $this->assertStringStartsWith('Asked', $this->request(['name' => 'Shop', 'website' => 'https://shop.test', 'why' => 'The new shop.']));
         $this->assertStringStartsWith('Not asked', $this->request(['name' => 'Shop', 'website' => 'https://www.shop.test/', 'why' => 'x']), 'One open request per website.');
         Http::assertNotSent(fn (Request $request): bool => $request->method() === 'POST');

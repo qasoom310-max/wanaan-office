@@ -3,10 +3,11 @@ name: Office timer (every 10 minutes)
 # This Hostinger account cannot change cron over SSH, and GitHub only fires short
 # scheduled runs about twice a day. So one run stays alive for ~5h40m, beats the
 # office every 10 minutes, then starts the next run itself. The schedule below is
-# only a safety net that restarts the chain if it ever breaks. Prints counts only.
+# only a safety net that restarts the chain if it ever breaks. Cancelling a run stops the
+# chain until the next hour. Prints counts only.
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '0 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -35,19 +36,19 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          # Kaleem's office (same code, its own folder) beats too once it is switched on.
-          KALEEM_PATH: ${{ vars.KALEEM_ENABLED == 'true' && 'domains/kaleemperfume.com/public_html/__office' || '' }}
+          # Kaleem's office (same code, its own folder) beats too, from the moment it is installed.
+          KALEEM_PATH: domains/kaleemperfume.com/public_html/__office
         run: |
           end=$(( $(date +%s) + 340*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do
             echo "--- beat $(date -u +%H:%M)Z"
             ssh -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 "$SSH_TARGET" \
-              "for d in $DEPLOY_PATH $KALEEM_PATH; do (cd \$d && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null &); done; sleep 20; for d in $DEPLOY_PATH $KALEEM_PATH; do tail -2 \$d/storage/logs/tick.log 2>/dev/null; done" \
+              "K=$KALEEM_PATH; grep -qs '^OFFICE_PROFILE=kaleem' \$K/.env || K=''; for d in $DEPLOY_PATH \$K; do (cd \$d && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null &); done; sleep 20; for d in $DEPLOY_PATH \$K; do tail -2 \$d/storage/logs/tick.log 2>/dev/null; done" \
               || echo "beat failed, trying again next round"
             sleep 580
           done
       - name: Start the next run
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run office-timer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"

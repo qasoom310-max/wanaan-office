@@ -32,4 +32,4 @@ jobs:
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "cd ${{ secrets.DEPLOY_PATH }} && $PHP_BIN artisan office:seo-week"
+            "cd ${{ secrets.DEPLOY_PATH }} && $PHP_BIN artisan office:seo-week; K=\$HOME/domains/kaleemperfume.com/public_html/__office; if grep -qs '^OFFICE_PROFILE=kaleem' \$K/.env; then echo '--- Kaleem:'; cd \$K && $PHP_BIN artisan office:seo-week; fi"

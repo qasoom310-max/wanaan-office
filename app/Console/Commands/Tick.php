@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\RunAgent;
 use App\Models\Setting;
+use App\Models\User;
 use App\Office\Erp\FareSeo;
 use App\Office\Routines;
 use App\Office\Website\WebsiteWork;
@@ -69,6 +70,10 @@ class Tick extends Command
         $local = now(Routines::TZ);
         $month = $local->copy()->subMonthNoOverflow()->format('Y-m');
         if (($local->day === 1 && $local->hour < 8) || Setting::read('routine:monthly-reports') === $month) {
+            return;
+        }
+        // A new office (nobody signed up yet) has no month to report on: wait for its first month.
+        if (! User::where('is_owner', true)->exists()) {
             return;
         }
         Setting::write('routine:monthly-reports', $month);

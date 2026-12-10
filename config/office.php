@@ -18,7 +18,7 @@ $office = [
     | config/offices/<profile>.php replaces the parts below that differ (the company,
     | the team, the routines). Without it, the office is Wanaan's, exactly as before.
     */
-    'profile' => env('OFFICE_PROFILE', 'wanaan'),
+    'profile' => env('OFFICE_PROFILE') ?: 'wanaan',
 
     'company' => [
         'name' => 'Wanaan',

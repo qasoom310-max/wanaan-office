@@ -125,7 +125,8 @@ jobs:
             SEO=$(find_site 'seo.wanaan-bh.com') || SEO=$(find_app 'app/Models/Campaign.php') || { echo "SEO folder not found on this server account."; exit 1; }
             echo "SEO system found."
             (cd "$SEO" && $PHP artisan migrate --force >/dev/null 2>&1)
-            IDS=$(cd "$SEO" && $PHP artisan tinker --execute='echo implode(" ", App\Models\Project::query()->pluck("id")->all());' 2>/dev/null | tr -cd '0-9 ')
+            # Every project except those another office (Kaleem…) opened or reads with its own key.
+            IDS=$(cd "$SEO" && $PHP artisan tinker --execute='$others = App\Models\OfficeKey::query()->whereNull("revoked_at")->where("name", "!=", "AI office (office.wanaan-bh.com)")->get()->flatMap(fn ($k) => $k->project_ids)->all(); echo implode(" ", App\Models\Project::query()->whereNotIn("id", $others)->pluck("id")->all());' 2>/dev/null | tr -cd '0-9 ')
             ARGS=""; for id in $IDS; do ARGS="$ARGS --project=$id"; done
             [ -n "$ARGS" ] || { echo "No SEO projects found."; exit 1; }
             WRITES=""
@@ -150,7 +151,7 @@ jobs:
               echo "The office may plan in project(s):$WRITES"
             fi
             (cd "$SEO" && $PHP artisan tinker --execute='App\Models\OfficeKey::query()->where("name", "AI office (office.wanaan-bh.com)")->whereNull("revoked_at")->update(["revoked_at" => now()]);' >/dev/null 2>&1)
-            OUT=$(cd "$SEO" && $PHP artisan office:key create "AI office (office.wanaan-bh.com)" $ARGS $WRITES 2>&1)
+            OUT=$(cd "$SEO" && $PHP artisan office:key create "AI office (office.wanaan-bh.com)" $ARGS $WRITES --may-create=2 2>&1)
             KEY=$(printf '%s\n' "$OUT" | grep -oE 'seo_office_[0-9a-f]{64}' | head -1)
             [ -n "$KEY" ] || { echo "The SEO system did not create a key."; exit 1; }
             printf '%s\n' "$OUT" | grep "may read"

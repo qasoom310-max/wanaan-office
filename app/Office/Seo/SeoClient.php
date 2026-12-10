@@ -92,9 +92,9 @@ class SeoClient
 
     /**
      * Open a project for a website in the SEO system, within the office key's allowance
-     * (the SEO system decides and counts). When the website already has a project this
-     * office may read, that one comes back instead. Either way the office may then write
-     * into it.
+     * (the SEO system decides and counts); the office may then write into it. When the
+     * website already has a project this office may read, that one comes back instead,
+     * read only.
      *
      * @return array{id: int, created: bool}|array{refused: string}
      *
@@ -120,7 +120,8 @@ class SeoClient
 
         $id = (int) $response->json('data.id');
         $writes = $this->writeProjects();
-        if (! in_array($id, $writes, true)) {
+        // Only a project this key opened may be written into; one that already existed is read only.
+        if ($response->json('created') === true && ! in_array($id, $writes, true)) {
             $writes[] = $id;
             Setting::write(self::WRITE_PROJECT, implode(',', $writes));
         }
