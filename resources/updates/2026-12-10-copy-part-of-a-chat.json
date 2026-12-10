@@ -1,0 +1,14 @@
+{
+    "area": "office",
+    "title": "You can select and copy just part of a chat",
+    "points": [
+        "Selecting a few words or lines in a chat now stays as you drew it, so you can copy only what you need."
+    ],
+    "details": [
+        "Before: the chat redrew itself every 2 seconds; a redraw in the middle of selecting broke the selection and the whole chat was copied.",
+        "Now: the chat waits while you select, and only redraws when something new arrives. New messages show as soon as you let go."
+    ],
+    "guide": [
+        "In the Managers room or any chat, drag over the words you want and copy them as usual."
+    ]
+}

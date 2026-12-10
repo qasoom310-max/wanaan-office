@@ -31,7 +31,24 @@ if (dataEl) {
     const privateBox = boxes.find((b) => b.el.hasAttribute('data-private-chat'));
     const lastId = (b) => (b.msgs.length ? b.msgs[b.msgs.length - 1].id : 0);
 
+    /** True while the owner is selecting text in this chat: redrawing it then would break the selection. */
+    const selecting = (b) => {
+        if (b.mouseDown) return true;
+        const sel = window.getSelection();
+        return !!sel && !sel.isCollapsed && (b.box.contains(sel.anchorNode) || b.box.contains(sel.focusNode));
+    };
+
+    boxes.forEach((b) => {
+        b.box.addEventListener('mousedown', () => { b.mouseDown = true; });
+    });
+    // Once the selection is let go (copied, or clicked away), show what came in meanwhile.
+    const catchUp = () => boxes.forEach((b) => { if (b.pending && !selecting(b)) render(b); });
+    document.addEventListener('mouseup', () => { boxes.forEach((b) => { b.mouseDown = false; }); setTimeout(catchUp, 0); });
+    document.addEventListener('selectionchange', catchUp);
+
     function render(b) {
+        if (selecting(b)) { b.pending = true; return; }
+        b.pending = false;
         const atEnd = b.box.scrollHeight - b.box.scrollTop - b.box.clientHeight < 40;
         // In a private chat it is clear who speaks; in the shared rooms every message is signed.
         const priv = b.el.hasAttribute('data-private-chat');
@@ -48,10 +65,13 @@ if (dataEl) {
                 ? `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="file-img"><img src="${esc(f.url)}" alt="${esc(f.name)}" loading="lazy"></a>`
                 : `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="file">${esc(f.name)} <small>${Math.max(1, Math.round(f.size / 1024))} KB</small></a>`).join('')}</span>`
             : '';
-        b.box.innerHTML = (b.msgs.map((m) => `<div class="m ${m.mine ? 'u' : 'a'}">${priv && !m.mine ? '' : `<span class="who">${esc(m.author)}</span>`}<div class="body">${m.mine ? esc(m.body).replace(/\n/g, '<br>') : markdown(m.body)}</div>${files(m)}<span class="t">${esc(when(m.at))}</span>${receipt(m)}</div>`).join('')
+        const html = (b.msgs.map((m) => `<div class="m ${m.mine ? 'u' : 'a'}">${priv && !m.mine ? '' : `<span class="who">${esc(m.author)}</span>`}<div class="body">${m.mine ? esc(m.body).replace(/\n/g, '<br>') : markdown(m.body)}</div>${files(m)}<span class="t">${esc(when(m.at))}</span>${receipt(m)}</div>`).join('')
             + (waiting ? `<div class="m a typing"><span>${waiting} more waiting for their turn</span></div>` : '')
             + working.map((r) => `<div class="m a typing ${r.stuck ? 'stuck' : ''}"><span class="who">${esc(r.name)}</span>${r.stuck ? '' : '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>'}<span>${esc(r.stuck ? `Stuck on: ${r.step || 'working'} (${Math.round(r.seconds / 60)} min)` : (r.step || 'Working') + '…')}</span></div>`).join(''))
             || '<div class="empty">No messages yet. Write the first one.</div>';
+        // Redraw only when something changed: a redraw every 2 seconds also
+        // stopped the browser's own find-in-page and double-click selection.
+        if (html !== b.html) { b.box.innerHTML = html; b.html = html; }
 
         b.el.querySelector('[data-count]').textContent = `${b.msgs.length} messages · ${b.msgs.filter((m) => m.mine).length} from you`;
         const jump = b.el.querySelector('[data-jump]');
@@ -122,7 +142,7 @@ if (dataEl) {
         privateBox.el.querySelector('[data-text]').placeholder = `Write to ${button.dataset.name} alone…`;
         privateBox.el.dataset.channel = channel;
         privateBox.msgs = [];
-        privateBox.box.innerHTML = '<div class="empty">Opening your chat…</div>';
+        privateBox.box.innerHTML = '<div class="empty">Opening your chat…</div>'; privateBox.html = null;
         history.replaceState(null, '', `?with=${encodeURIComponent(agent)}#chats`);
         try {
             const res = await fetch(`${data.historyUrl}?channel=${encodeURIComponent(channel)}`, { headers: { Accept: 'application/json' } });
@@ -133,7 +153,7 @@ if (dataEl) {
                 render(privateBox);
             }
         } catch (e) {
-            privateBox.box.innerHTML = '<div class="empty">Could not open this chat. Your messages are safe; try again.</div>';
+            privateBox.box.innerHTML = '<div class="empty">Could not open this chat. Your messages are safe; try again.</div>'; privateBox.html = null;
         }
     }
 
