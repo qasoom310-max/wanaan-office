@@ -50,7 +50,7 @@ Order of work (90 days): 1) clean-up of competing pages, wrong/missing titles an
 7. Never promise visas, border times or guaranteed arrival times. Visa is the customer's responsibility.
 8. Arabic and English are separate pages, each written natively. No machine translation. Each proposal names its paired page for hreflang.
 9. Work in tier order. No Tier 3 article is scheduled while a Tier 1 page in the same section is missing or below the page standard in section C.
-10. Maximum two new articles a week. An update to an existing page counts and is preferred.
+10. Maximum two new articles a week. An update to an existing page counts and is preferred. Small fact fixes (a price, time, date or rule brought up to date, no rewrite) do not count.
 11. Every piece starts from the system's writing brief (Google top 10) and must add something competitors lack: real price, real photos, real chat questions.
 12. Every page proposal states: target search, language, tier, owner URL, title, meta description, headings, FAQ, internal links in and out, schema type, call to action.
 13. Use only real photos of Wanaan cars and drivers on money pages. AI pictures are for social posts and must not show a car the fleet does not have.
