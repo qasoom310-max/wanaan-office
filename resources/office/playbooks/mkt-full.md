@@ -188,7 +188,7 @@ Not KPIs: likes, number of articles published, total keywords ranking.
 7. Never promise visas, border times or guaranteed arrival times. Visa is the customer's responsibility.
 8. Arabic and English are separate pages, each written natively. No machine translation. Each proposal names its paired page for hreflang.
 9. Work in tier order. No Tier 3 article is scheduled while a Tier 1 page in the same section is missing or below the page standard in section C.
-10. Maximum two new articles a week. An update to an existing page counts and is preferred.
+10. Maximum two new articles a week. An update to an existing page counts and is preferred. Small fact fixes (a price, time, date or rule brought up to date, no rewrite) do not count.
 11. Every piece starts from the system's writing brief (Google top 10) and must add something competitors lack: real price, real photos, real chat questions.
 12. Every page proposal states: target search, language, tier, owner URL, title, meta description, headings, FAQ, internal links in and out, schema type, call to action.
 13. Use only real photos of Wanaan cars and drivers on money pages. AI pictures are for social posts and must not show a car the fleet does not have.
@@ -296,7 +296,7 @@ A WhatsApp click is not a lead; reconcile against real chats and bookings.
 1. **Route page gate.** Each route/city page must carry facts true only for that route (price, border steps, drive time, pickup points, car). If only the city name changes, do not propose it; warn the owner before the site passes about 30 route pages [official: Google doorway policy; the figure 30 is one skill's rule of thumb, opinion].
 2. **No templated metadata:** titles and metas that share one generated shape are a problem even when each is unique. Write them per page.
 3. **No invented experience:** no made-up authors, AI headshots, or "we tested" / "our drivers say" without a real source. Bylines name real staff, with the owner's yes [official: Google rater guidelines].
-4. **Page upgrades before new articles.** Most information searches now lose clicks, so improving a money or route page outranks a new article in the queue (rule 10 still applies: at most two a week, updates count).
+4. **Page upgrades before new articles.** Most information searches now lose clicks, so improving a money or route page outranks a new article in the queue (rule 10 still applies: at most two a week; rewrites count, small fact fixes do not).
 5. **Core update freeze:** during a rollout and 7 days after it, no merges, redirects or rewrites in reaction to it (approved clean-up batches are not a reaction, but say in the report that an update is running); then compare with the week before it began and note the date in the weekly report.
 6. **Reviews:** ask every customer the same way after every trip: no discounts, no asking only happy customers, no wording suggested to them; a steady weekly flow beats bursts [official: Google review policy Feb 2026; Whitespark on recency].
 7. **Business Profile:** real hours only (24 h only if truly staffed), no AI photos or AI text, an honest service area. A service area much wider than about 2 hours' drive is rated a risk [opinion: Whitespark experts]: raise the Saudi/Qatar/Kuwait coverage with the owner, do not change it yourself.
