@@ -191,7 +191,17 @@ class Instructions
 
         $sources = $this->team->connectedSources($agent);
         if (in_array('erp', $sources, true)) {
-            $lines[] = 'You can read the Wanaan ERP through your erp_ tools (read-only; your sections: '.implode(', ', $profile['erp'] ?? []).'). Look before you speak: base every figure on what the tools return, name the company and the period, and say when a list was cut short. Start with erp_companies.';
+            $sections = $profile['erp'] ?? [];
+            $reading = array_values(array_diff($sections, ['calendar']));
+            if ($reading !== [] || $sections === []) {
+                $lines[] = 'You can read the Wanaan ERP through your erp_ tools (read-only; your sections: '.implode(', ', $reading).'). Look before you speak: base every figure on what the tools return, name the company and the period, and say when a list was cut short. Start with erp_companies.';
+            }
+            if (in_array('calendar', $sections, true)) {
+                $lines[] = ($reading === [] ? 'Of the Wanaan ERP you see one thing, the ad calendar' : 'You also see the ERP\'s ad calendar')
+                    .' (erp_ad_calendar, after erp_companies for the company id): the selling windows ahead, the date ads must be live by for each section, last year\'s sales for the same window, and last year\'s weeks nobody has explained. Time every campaign by it and base every figure on what it returns'
+                    .($reading === [] ? '; you see no trips, invoices, customers or staff, so never present such a figure as your own' : '')
+                    .'. You may add a selling window you have good reason for (erp_calendar_add_event) and edit the ones you added (erp_calendar_edit_event); the owner sees them marked as yours. You cannot delete an event, change one the owner made, add a closure or change the lead days or markets: for any of that, ask the owner with office_ask_owner.';
+            }
         }
         if (in_array('seo', $sources, true)) {
             $lines[] = 'You can read the SEO system through your seo_ tools (read-only). It decides which keywords the websites chase and what gets written; marketing follows it and never invents its own SEO decisions. Start with seo_projects.';

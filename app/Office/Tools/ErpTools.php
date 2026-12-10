@@ -7,10 +7,16 @@ use App\Office\Erp\ErpProblem;
 
 /**
  * The ERP as an agent can read it: which companies, who works there, what they did,
- * and the accounting entries. Read-only, like the ERP's office API itself.
+ * and the accounting entries. Read-only, like the ERP's office API itself, except the
+ * ad calendar: there the Marketing Manager may add selling windows and edit his own.
  */
 class ErpTools
 {
+    /** Sections about no person's work: they do not bring the staff list or the audit trail. */
+    private const WITHOUT_PEOPLE = ['calendar'];
+
+    private const CALENDAR_LIMITS = 'You can ONLY add selling windows and edit the ones you added yourself (by_office true). You CANNOT delete any event, change an event the owner made, add or mark a closure, or change the lead days or the markets. For any of those, ask the owner with office_ask_owner.';
+
     /** Rows read in one go, so a busy month cannot flood an answer. */
     private const MAX_ROWS = 10000;
 
@@ -24,14 +30,20 @@ class ErpTools
 
     /**
      * The tools for the ERP sections an agent may read; every agent with the ERP also
-     * gets the company list, the staff names and the activity log.
+     * gets the company list, and the staff names and the activity log unless its only
+     * section is the ad calendar (which is about no person's work).
      *
-     * @param  list<string>  $sections  accounting, limousine, rental
+     * @param  list<string>  $sections  accounting, limousine, rental, money, calendar
      * @return list<AgentTool>
      */
     public function forSections(array $sections): array
     {
-        $groups = array_filter($this->all(), fn (string $section): bool => $section === 'common' || in_array($section, $sections, true), ARRAY_FILTER_USE_KEY);
+        $all = $this->all();
+        $groups = array_filter($all, fn (string $section): bool => $section === 'common' || in_array($section, $sections, true), ARRAY_FILTER_USE_KEY);
+
+        if ($sections !== [] && array_diff($sections, self::WITHOUT_PEOPLE) === []) {
+            $groups['common'] = array_values(array_filter($all['common'], fn (AgentTool $tool): bool => $tool->name === 'erp_companies'));
+        }
 
         return array_merge(...array_values($groups));
     }
@@ -228,7 +240,66 @@ class ErpTools
                     fn (array $in): string => $this->json($this->erp->get('rental/fleet', (int) $in['company_id'])['data'] ?? []),
                 ),
             ],
+            'calendar' => [
+                new AgentTool(
+                    'erp_ad_calendar',
+                    'The ad calendar of one company, as the owner sees it in the ERP: the rules (leadDays = how many days before a window the ads must be live, per section; markets = whose holidays count), plan = the selling windows in the next 120 days with last year\'s sales for the same window and the date ads must be live by, unnamed = weeks last year that were far above or below normal with no known reason, heatmap = last twelve months of sales by month, and events = the windows people added, each with its id and by_office (true = you added it, false = the owner did). Read it before planning ads or adding an event.',
+                    ['type' => 'object', 'properties' => ['company_id' => $company], 'required' => ['company_id']],
+                    fn (array $in): string => 'Opening the ERP: the ad calendar of '.$this->companyName((int) $in['company_id']),
+                    fn (array $in): string => $this->json($this->erp->get('ads-calendar', (int) $in['company_id'])),
+                ),
+                new AgentTool(
+                    'erp_calendar_add_event',
+                    'Add a selling window to one company\'s ad calendar in the ERP: a season or event worth advertising into (a school holiday, a concert weekend, a sale). The owner sees it at once, marked as added by the AI office, and may change or remove it. Read erp_ad_calendar first so you do not add something that is already there. '.self::CALENDAR_LIMITS,
+                    ['type' => 'object', 'properties' => [
+                        'company_id' => $company,
+                        'name' => ['type' => 'string', 'description' => 'What the window is, at most 120 characters, e.g. "Spring school holiday".'],
+                        'start' => ['type' => 'string', 'description' => 'First day, YYYY-MM-DD.'],
+                        'end' => ['type' => 'string', 'description' => 'Last day, YYYY-MM-DD, on or after start, at most 366 days later.'],
+                        'recurs' => ['type' => 'boolean', 'description' => 'true = the same dates every year (the default); false = this year only.'],
+                        'notes' => ['type' => 'string', 'description' => 'Why it matters and where you learned it, at most 255 characters (optional).'],
+                    ], 'required' => ['company_id', 'name', 'start', 'end']],
+                    fn (array $in): string => 'Adding to the ad calendar of '.$this->companyName((int) $in['company_id']).': '.mb_strimwidth((string) ($in['name'] ?? ''), 0, 60, '…'),
+                    fn (array $in): string => $this->calendarWrite((int) $in['company_id'], null, $in),
+                ),
+                new AgentTool(
+                    'erp_calendar_edit_event',
+                    'Change a selling window YOU added to one company\'s ad calendar (an event whose by_office is true in erp_ad_calendar). Send only what changes. '.self::CALENDAR_LIMITS,
+                    ['type' => 'object', 'properties' => [
+                        'company_id' => $company,
+                        'event_id' => ['type' => 'integer', 'description' => 'The event\'s id, from erp_ad_calendar (events). Only one with by_office true.'],
+                        'name' => ['type' => 'string', 'description' => 'New name, at most 120 characters (optional).'],
+                        'start' => ['type' => 'string', 'description' => 'New first day, YYYY-MM-DD (optional).'],
+                        'end' => ['type' => 'string', 'description' => 'New last day, YYYY-MM-DD (optional).'],
+                        'recurs' => ['type' => 'boolean', 'description' => 'true = every year; false = once (optional).'],
+                        'notes' => ['type' => 'string', 'description' => 'New notes, at most 255 characters; empty to clear them (optional).'],
+                    ], 'required' => ['company_id', 'event_id']],
+                    fn (array $in): string => 'Changing event '.(int) ($in['event_id'] ?? 0).' on the ad calendar of '.$this->companyName((int) $in['company_id']),
+                    fn (array $in): string => $this->calendarWrite((int) $in['company_id'], (int) ($in['event_id'] ?? 0), $in),
+                ),
+            ],
         ];
+    }
+
+    /**
+     * Send an add (no id) or an edit to the ERP's ad calendar. Only the five fields an
+     * event has are ever sent, whatever the agent put in: never a kind, never a mark.
+     *
+     * @param  array<string, mixed>  $in
+     */
+    private function calendarWrite(int $company, ?int $eventId, array $in): string
+    {
+        $event = array_intersect_key($in, array_flip(['name', 'start', 'end', 'recurs', 'notes']));
+        if ($eventId !== null && $event === []) {
+            return 'Nothing was changed: send at least one of name, start, end, recurs, notes.';
+        }
+
+        $answer = $this->erp->writeAdCalendar($company, $eventId, $event);
+        if (array_key_exists('refused', $answer)) {
+            return 'The ERP refused, and nothing was changed: '.(is_string($answer['refused']) ? $answer['refused'] : 'no reason given').' If this needs the owner (deleting, a closure, an event the owner made, the rules), ask with office_ask_owner.';
+        }
+
+        return ($eventId !== null ? 'Changed' : 'Added').' in the ERP ad calendar of '.$this->companyName($company).': '.$this->json($answer['data'] ?? []);
     }
 
     /**

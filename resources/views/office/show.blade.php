@@ -46,7 +46,7 @@
                             <span class="role">@if($team->nameOf($deskAgent))<b>{{ $profile['title'] }}</b> · @endif{{ $profile['role'] }}</span>
                             <span class="tags">
                                 @forelse ($team->connectedSources($deskAgent) as $source)
-                                    <span class="tag data" title="{{ ['erp' => 'Reads the ERP: '.implode(', ', $profile['erp'] ?? []), 'seo' => 'Reads the SEO system', 'web' => 'Searches the web', 'office' => 'Reads the office: questions, IT board, spending, team chat'][$source] ?? $source }}">{{ ['erp' => 'ERP', 'seo' => 'SEO', 'web' => 'Web', 'office' => 'Office'][$source] ?? $source }}</span>
+                                    <span class="tag data" title="{{ ['erp' => 'Reads the ERP: '.implode(', ', array_map(fn (string $section): string => $section === 'calendar' ? 'the ad calendar (may add selling windows and edit the ones it added)' : $section, $profile['erp'] ?? [])), 'seo' => 'Reads the SEO system', 'web' => 'Searches the web', 'office' => 'Reads the office: questions, IT board, spending, team chat'][$source] ?? $source }}">{{ ['erp' => 'ERP', 'seo' => 'SEO', 'web' => 'Web', 'office' => 'Office'][$source] ?? $source }}</span>
                                 @empty
                                     <span class="tag">Talk only</span>
                                 @endforelse

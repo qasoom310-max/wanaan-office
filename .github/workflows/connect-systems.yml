@@ -39,6 +39,10 @@ on:
         description: 'Let the Marketing Manager write Rent Car Fares SEO drafts (allows the ERP key to send drafts, and switches it on in the office)'
         type: boolean
         default: false
+      ad_calendar:
+        description: 'Let the Marketing Manager add selling windows to the ERP ad calendar and edit his own (allows the ERP key; untick "Connect the ERP" unless you also want a new key)'
+        type: boolean
+        default: false
       pictures:
         description: 'Copy the SEO system''s Google PageSpeed key to the office (website pictures)'
         type: boolean
@@ -56,6 +60,7 @@ jobs:
       CREATE: ${{ inputs.create_project }}
       DO_PICTURES: ${{ inputs.pictures }}
       DO_FARE_SEO: ${{ inputs.fare_seo }}
+      DO_AD_CALENDAR: ${{ inputs.ad_calendar }}
       DO_MAIL: ${{ inputs.mail }}
       DO_CRON: ${{ inputs.cron }}
       MAIL_TEST_USER: ${{ inputs.mail_test_user }}
@@ -75,7 +80,7 @@ jobs:
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "PHP='$PHP_BIN' OFFICE='${{ secrets.DEPLOY_PATH }}' DO_ERP='$DO_ERP' DO_SEO='$DO_SEO' DO_PICTURES='$DO_PICTURES' DO_FARE_SEO='$DO_FARE_SEO' DO_MAIL='$DO_MAIL' DO_CRON='$DO_CRON' MAIL_TEST_USER=$(printf '%q' "$MAIL_TEST_USER") CREATE='$CREATE' WRITE_NAME=$(printf '%q' "$WRITE_NAME") bash -s" <<'REMOTE'
+            "PHP='$PHP_BIN' OFFICE='${{ secrets.DEPLOY_PATH }}' DO_ERP='$DO_ERP' DO_SEO='$DO_SEO' DO_PICTURES='$DO_PICTURES' DO_FARE_SEO='$DO_FARE_SEO' DO_AD_CALENDAR='$DO_AD_CALENDAR' DO_MAIL='$DO_MAIL' DO_CRON='$DO_CRON' MAIL_TEST_USER=$(printf '%q' "$MAIL_TEST_USER") CREATE='$CREATE' WRITE_NAME=$(printf '%q' "$WRITE_NAME") bash -s" <<'REMOTE'
           set -uo pipefail
 
           # The folder of the site whose .env says it lives at this address.
@@ -191,6 +196,11 @@ jobs:
             ERP=$(find_site 'erp.wanaan-bh.com') || { echo "ERP folder not found on this server account."; exit 1; }
             (cd "$ERP" && $PHP artisan office:key fare-seo "AI office (office.wanaan-bh.com)") || { echo "The ERP could not allow SEO drafts for the office key."; exit 1; }
             (cd "$OFFICE" && $PHP artisan office:fare-seo on) || exit 1
+          fi
+
+          if [ "$DO_AD_CALENDAR" = "true" ]; then
+            ERP=$(find_site 'erp.wanaan-bh.com') || { echo "ERP folder not found on this server account."; exit 1; }
+            (cd "$ERP" && $PHP artisan office:key ad-calendar "AI office (office.wanaan-bh.com)") || { echo "The ERP could not allow ad-calendar events for the office key (is the ERP update with the ad calendar live?)."; exit 1; }
           fi
 
           echo "Done."

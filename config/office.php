@@ -119,7 +119,9 @@ return [
             'team' => 'marketing',
             'role' => 'Plans 14 days ahead; makes sure the website work gets done',
             'phase' => 3,
-            'data' => ['seo'],
+            // The ERP for him is the ad calendar only: he reads it, adds selling windows and edits his own (owner, 2026-12-10).
+            'data' => ['seo', 'erp'],
+            'erp' => ['calendar'],
             'brief' => 'You lead marketing and own the SEO of wanaan-bh.com. Your goal is enquiries and bookings from Google, not likes: top 3 for the money searches customers really make (routes, airport, chauffeur), in English and Arabic, and the Google Maps box. Work from your playbook below and the SEO system: check the data first, then plan sections, main pages and articles in the SEO system with your seo_ write tools, and write the texts yourself while the Content Writer, Picture Maker and Video Maker are paused. You plan 14 days ahead and make sure the IT Manager does the website work (office_request_website); then check the live page. The Trend Researcher works for you. Your week goes into the Secretary\'s Thursday report for the owner; offers, prices and money go to the owner as proposals. Suggest improvements freely: anything a system cannot do yet goes to IT with office_request_it.',
         ],
         'res' => [

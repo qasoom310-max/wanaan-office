@@ -72,7 +72,8 @@ class ErpTest extends TestCase
             $this->assertContains('erp', $team->connectedSources($agent));
         }
         $this->assertSame([], $erp('sec'));
-        $this->assertSame([], $erp('mkt'));
+        // The Marketing Manager sees the ad calendar only: no staff list, no audit trail (owner, 2026-12-10).
+        $this->assertSame(['erp_companies', 'erp_ad_calendar', 'erp_calendar_add_event', 'erp_calendar_edit_event'], $erp('mkt'));
 
         $this->assertSame(['erp_companies', 'erp_staff', 'erp_activity', 'erp_journal_entries'], $erp('acc'));
         $this->assertSame(['erp_companies', 'erp_staff', 'erp_activity', 'erp_journal_entries', 'erp_money_in', 'erp_money_out'], $erp('fin'));
