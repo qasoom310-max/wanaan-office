@@ -23,6 +23,9 @@ Name: `YYYY-MM-DD-short-name.json` (the date the change ships; lowercase letters
 
 - `area`: one of `office`, `agents`, `it-board`, `website-plan`, `reports`, `facts`, `settings`
   (`App\Office\Updates\UpdateLog::AREAS`).
+- `offices` (optional): the offices the news is for, for example `["kaleem"]`. Leave it out
+  when the change reaches every office; name the office when it is only about one (a new agent
+  in Kaleem's office is not news for Wanaan's).
 - `points` is the summary on the list. `details`, `guide` and `images` are the full story.
 - **`details` and `guide` are required** on entries dated 3 December 2026 or later.
 - Pictures go in `images/<file name without .json>/`, named with lowercase letters, digits and

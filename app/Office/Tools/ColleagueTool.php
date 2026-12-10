@@ -41,7 +41,10 @@ class ColleagueTool
         $colleagues = array_values(array_filter($this->team->active(), fn (string $agent): bool => ! in_array($agent, $busy, true)));
         $list = implode('; ', array_map(fn (string $agent): string => $agent.' = '.$this->team->label($agent).' ('.$this->team->get($agent)['role'].')', $colleagues));
 
-        return new AgentTool('office_ask_colleague', 'Ask a colleague for what is their job, and get their answer back. For research on the web, the Gulf or competitors ask the Gulf Planner (pln) or the Trend Researcher (res). Colleagues: '.$list.'. Ask one clear question; their answer is shown to the owner in this chat.',
+        $researchers = array_values(array_filter(['pln', 'res'], fn (string $agent): bool => in_array($agent, $colleagues, true)));
+        $research = $researchers === [] ? '' : 'For research on the web, the market or competitors ask '.implode(' or ', array_map(fn (string $agent): string => $this->team->label($agent).' ('.$agent.')', $researchers)).'. ';
+
+        return new AgentTool('office_ask_colleague', 'Ask a colleague for what is their job, and get their answer back. '.$research.'Colleagues: '.$list.'. Ask one clear question; their answer is shown to the owner in this chat.',
             ['type' => 'object', 'properties' => [
                 'colleague' => ['type' => 'string', 'enum' => $colleagues, 'description' => 'Who to ask.'],
                 'question' => ['type' => 'string', 'description' => 'The question, complete enough to answer without this conversation.'],

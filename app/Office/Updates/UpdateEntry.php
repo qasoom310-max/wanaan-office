@@ -15,6 +15,7 @@ final class UpdateEntry
      * @param  list<string>  $details  the full explanation, one paragraph each
      * @param  list<string>  $guide  how to use it, one step each
      * @param  list<array{before: ?string, after: ?string, caption: string}>  $images  before/after pictures
+     * @param  list<string>  $offices  the offices it is for; empty means every office
      */
     public function __construct(
         public readonly string $key,
@@ -25,6 +26,7 @@ final class UpdateEntry
         public readonly array $details = [],
         public readonly array $guide = [],
         public readonly array $images = [],
+        public readonly array $offices = [],
     ) {}
 
     /** The area's name as the filter shows it. */

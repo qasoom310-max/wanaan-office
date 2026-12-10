@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Office\Instructions;
 use App\Office\Team;
+use App\Office\Tools\ColleagueTool;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,8 +45,8 @@ class OtherOfficeTest extends TestCase
     {
         $this->useProfile('kaleem');
 
-        $this->assertSame(['sec', 'it', 'mkt'], array_keys(app(Team::class)->all()));
-        $this->assertSame(['marketing-plan', 'marketing-chase', 'owner-report'], array_keys(config('office.routines')));
+        $this->assertSame(['sec', 'it', 'mkt', 'res'], array_keys(app(Team::class)->all()));
+        $this->assertSame(['trend-brief', 'marketing-plan', 'marketing-chase', 'owner-report'], array_keys(config('office.routines')));
         $this->assertSame(resource_path('office/playbooks/kaleem/mkt.md'), Instructions::playbookPath('mkt'));
         $this->assertFileExists(Instructions::playbookPath('mkt'));
         $this->assertFileExists(Instructions::playbookPath('it'));
@@ -58,6 +59,20 @@ class OtherOfficeTest extends TestCase
         $this->assertStringContainsString('kaleemperfume.com', $prompt);
         $this->assertStringNotContainsString('Limousine', $prompt);
         $this->assertStringNotContainsString('wanaan-bh.com', $prompt);
+    }
+
+    public function test_asking_a_colleague_names_only_researchers_this_office_has(): void
+    {
+        // Wanaan's Gulf Planner is paused, so nobody is sent to him.
+        $wanaan = app(ColleagueTool::class)->for('mkt', 'test', null)->description;
+        $this->assertStringNotContainsString('(pln)', $wanaan);
+        $this->assertStringContainsString('Trend Researcher (res)', $wanaan);
+
+        $this->useProfile('kaleem');
+        $this->app->forgetInstance(ColleagueTool::class);
+        $kaleem = app(ColleagueTool::class)->for('mkt', 'test', null)->description;
+        $this->assertStringNotContainsString('(pln)', $kaleem);
+        $this->assertStringContainsString('Trend Researcher (res)', $kaleem);
     }
 
     public function test_every_page_of_kaleems_office_opens_with_its_own_name(): void

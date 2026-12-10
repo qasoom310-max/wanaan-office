@@ -72,7 +72,10 @@ final class UpdateLog
                 continue;
             }
             try {
-                $entries[] = $this->read($file);
+                $entry = $this->read($file);
+                if ($entry->offices === [] || in_array(config('office.profile'), $entry->offices, true)) {
+                    $entries[] = $entry;
+                }
             } catch (InvalidArgumentException $e) {
                 report($e);
             }
@@ -162,7 +165,30 @@ final class UpdateLog
             throw new InvalidArgumentException("Update file [{$key}] needs \"details\" (the full explanation) and \"guide\" (the steps).");
         }
 
-        return new UpdateEntry($key, $date, $area, trim($title), $points, $details, $guide, $this->images($key, $data));
+        return new UpdateEntry($key, $date, $area, trim($title), $points, $details, $guide, $this->images($key, $data), $this->offices($key, $data));
+    }
+
+    /**
+     * The optional offices an entry belongs to (for example `["kaleem"]`).
+     * Absent means every office; present must name offices that exist.
+     *
+     * @param  array<mixed>  $data
+     * @return list<string>
+     */
+    private function offices(string $key, array $data): array
+    {
+        if (! array_key_exists('offices', $data)) {
+            return [];
+        }
+
+        $offices = $data['offices'];
+        $known = array_keys((array) config('office.offices'));
+        if (! is_array($offices) || $offices === [] || ! array_is_list($offices)
+            || array_diff($offices, $known) !== [] || count(array_unique($offices)) !== count($offices)) {
+            throw new InvalidArgumentException("Update file [{$key}]: \"offices\" must be a list of offices from: ".implode(', ', $known).'.');
+        }
+
+        return $offices;
     }
 
     /**

@@ -1,0 +1,18 @@
+{
+    "area": "agents",
+    "offices": ["kaleem"],
+    "title": "A Trend Researcher for Kaleem's marketing",
+    "points": [
+        "Kaleem's office has a new agent: the Trend Researcher, who works for the Marketing Manager.",
+        "Every Saturday he sends a short brief on the perfume market in Bahrain and the Gulf, and the Sunday plan is built on it."
+    ],
+    "details": [
+        "Until now the Marketing Manager planned alone and had to look for occasions and trends himself. Now the Trend Researcher does the looking: coming occasions and gifting seasons, the scents and styles people search for, what other perfume shops offer (bundles, gift sets, delivery), and post and video formats that sell perfume.",
+        "His brief arrives every Saturday at 10:00 in the managers room, at most 15 lines, with sources and three ideas, each with what it does for orders. On Sunday the Marketing Manager writes the 14-day plan from it. The first brief is this Saturday.",
+        "Any agent can also ask him a research question during the week. He has his own small monthly limit inside the office budget, so his web searches cannot use up the budget of the others."
+    ],
+    "guide": [
+        "Read his brief on Saturday in the managers room.",
+        "To ask him something yourself, open his chat from the team list and ask one clear question."
+    ]
+}

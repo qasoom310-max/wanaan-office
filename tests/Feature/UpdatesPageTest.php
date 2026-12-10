@@ -130,6 +130,25 @@ class UpdatesPageTest extends TestCase
         (new UpdateLog($this->dir))->read($this->dir.'/2026-12-03-thin.json');
     }
 
+    public function test_news_for_one_office_shows_only_in_that_office(): void
+    {
+        $this->entry('2026-12-10-everyone', ['area' => 'office', 'title' => 'Everyone', 'points' => ['All offices.'], 'details' => ['Why.'], 'guide' => ['Look.']]);
+        $this->entry('2026-12-10-only-kaleem', ['area' => 'agents', 'offices' => ['kaleem'], 'title' => 'Kaleem only', 'points' => ['One office.'], 'details' => ['Why.'], 'guide' => ['Look.']]);
+
+        $this->assertSame(['2026-12-10-everyone'], array_map(fn ($entry) => $entry->key, (new UpdateLog($this->dir))->all()));
+
+        config(['office.profile' => 'kaleem']);
+        $this->assertSame(['2026-12-10-only-kaleem', '2026-12-10-everyone'], array_map(fn ($entry) => $entry->key, (new UpdateLog($this->dir))->all()));
+    }
+
+    public function test_an_entry_cannot_name_an_office_that_does_not_exist(): void
+    {
+        $this->entry('2026-12-10-typo', ['area' => 'agents', 'offices' => ['kalem'], 'title' => 'Typo', 'points' => ['One office.'], 'details' => ['Why.'], 'guide' => ['Look.']]);
+
+        $this->expectException(InvalidArgumentException::class);
+        (new UpdateLog($this->dir))->read($this->dir.'/2026-12-10-typo.json');
+    }
+
     public function test_a_broken_entry_never_breaks_a_page(): void
     {
         $this->entry('2026-11-01-good', ['area' => 'office', 'title' => 'Good one', 'points' => ['Fine.']]);
