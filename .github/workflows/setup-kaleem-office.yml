@@ -1,0 +1,145 @@
+name: Set up the Kaleem office (manual)
+
+# One-time setup of Kaleem's office (owner, 2026-12-10), after the deploy has put the code in
+# its folder. Every step can run again safely. THIS REPOSITORY IS PUBLIC: nothing secret is
+# printed (keys and passwords move from one app to the other on the server only).
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: 'Copy the AI key and email settings from the Wanaan office'
+        type: boolean
+        default: true
+      owners:
+        description: 'Copy the Wanaan office owners (same passwords)'
+        type: boolean
+        default: true
+      budget:
+        description: 'Monthly AI budget in USD (blank = leave as it is)'
+        default: '30'
+      seo:
+        description: 'Give the office its own SEO key and open its SEO project'
+        type: boolean
+        default: true
+      pictures:
+        description: 'Copy the website pictures key from the SEO system'
+        type: boolean
+        default: true
+      wordpress:
+        description: 'Install the office plugin on kaleemperfume.com and connect the IT Manager'
+        type: boolean
+        default: true
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    env:
+      PHP_BIN: ${{ vars.PHP_BIN || 'php' }}
+    steps:
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+      - name: Set up
+        env:
+          DO_ENV: ${{ inputs.env }}
+          DO_OWNERS: ${{ inputs.owners }}
+          BUDGET: ${{ inputs.budget }}
+          DO_SEO: ${{ inputs.seo }}
+          DO_PICTURES: ${{ inputs.pictures }}
+          DO_WP: ${{ inputs.wordpress }}
+        run: |
+          case "$BUDGET" in (''|[0-9]|[0-9][0-9]|[0-9][0-9][0-9]) ;; (*) echo "budget: a whole number of dollars"; exit 1;; esac
+          ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+            "PHP='$PHP_BIN' W='${{ secrets.DEPLOY_PATH }}' DO_ENV='$DO_ENV' DO_OWNERS='$DO_OWNERS' BUDGET='$BUDGET' DO_SEO='$DO_SEO' DO_PICTURES='$DO_PICTURES' DO_WP='$DO_WP' bash -s" <<'REMOTE'
+          set -uo pipefail
+          K="$HOME/domains/kaleemperfume.com/public_html/__office"
+          SHOP="$HOME/domains/kaleemperfume.com/public_html"
+          SEO_NAME='AI office (office.kaleemperfume.com)'
+          [ -f "$K/artisan" ] && [ -f "$K/.env" ] || { echo "The Kaleem office is not deployed yet (set KALEEM_ENABLED and run the deploy)."; exit 1; }
+          grep -q '^OFFICE_PROFILE=kaleem$' "$K/.env" || { echo "The Kaleem office's .env does not say OFFICE_PROFILE=kaleem."; exit 1; }
+          art() { (cd "$K" && $PHP artisan "$@"); }
+
+          # Replace or add one .env line; the value is never printed.
+          set_env() {
+            { grep -v "^$1=" "$K/.env"; printf '%s=%s\n' "$1" "$2"; } > "$K/.env.new" && chmod 600 "$K/.env.new" && mv "$K/.env.new" "$K/.env"
+          }
+
+          if [ "$DO_ENV" = "true" ]; then
+            set_env APP_NAME '"Kaleem Office"'
+            AI=$(grep -E '^ANTHROPIC_API_KEY=.+' "$W/.env" | head -1 | cut -d= -f2-)
+            if [ -n "$AI" ]; then
+              set_env ANTHROPIC_API_KEY "$AI"
+            else
+              # Kept in the Wanaan office's settings instead: read there, written here.
+              AI=$(cd "$W" && $PHP artisan tinker --execute='echo App\Models\Setting::read(App\Models\Setting::ANTHROPIC_API_KEY) ?? "";' 2>/dev/null | grep -oE 'sk-ant-[A-Za-z0-9_-]+' | head -1)
+              [ -n "$AI" ] || { echo "No AI key found in the Wanaan office."; exit 1; }
+              (cd "$K" && AI="$AI" $PHP artisan tinker --execute='App\Models\Setting::write(App\Models\Setting::ANTHROPIC_API_KEY, getenv("AI"));' >/dev/null 2>&1) || { echo "Could not save the AI key."; exit 1; }
+            fi
+            unset AI
+            for line in $(grep -oE '^MAIL_(MAILER|SCHEME|HOST|PORT|USERNAME|ENCRYPTION|FROM_ADDRESS)=' "$W/.env"); do
+              k=${line%=}; set_env "$k" "$(grep -E "^$k=" "$W/.env" | head -1 | cut -d= -f2-)"
+            done
+            P=$(grep -E '^MAIL_PASSWORD=' "$W/.env" | head -1 | cut -d= -f2-); [ -n "$P" ] && set_env MAIL_PASSWORD "$P"; unset P
+            set_env MAIL_FROM_NAME '"Kaleem Office"'
+            art config:cache >/dev/null && echo "AI key and email settings copied."
+          fi
+
+          if [ "$DO_OWNERS" = "true" ]; then
+            art office:copy-owners "$W/database/database.sqlite" || exit 1
+          fi
+
+          if [ -n "$BUDGET" ]; then
+            (cd "$K" && BUDGET="$BUDGET" $PHP artisan tinker --execute='App\Models\Setting::write(App\Office\Spending::BUDGET, getenv("BUDGET"));' >/dev/null 2>&1) && echo "Monthly budget: \$$BUDGET."
+          fi
+
+          find_seo() {
+            for env in "$HOME"/domains/*/public_html/.env "$HOME"/domains/*/public_html/*/.env; do
+              [ -f "$env" ] && grep -qE '^APP_URL="?https?://seo\.wanaan-bh\.com/?"?$' "$env" && { dirname "$env"; return 0; }
+            done
+            return 1
+          }
+
+          if [ "$DO_SEO" = "true" ]; then
+            SEO=$(find_seo) || { echo "SEO system not found."; exit 1; }
+            (cd "$SEO" && $PHP artisan migrate --force >/dev/null 2>&1)
+            # Only one live key per office.
+            (cd "$SEO" && N="$SEO_NAME" $PHP artisan tinker --execute='App\Models\OfficeKey::query()->where("name", getenv("N"))->whereNull("revoked_at")->update(["revoked_at" => now()]);' >/dev/null 2>&1)
+            OUT=$(cd "$SEO" && $PHP artisan office:key create "$SEO_NAME" --may-create=1 2>&1)
+            KEY=$(printf '%s\n' "$OUT" | grep -oE 'seo_office_[0-9a-f]{64}' | head -1)
+            [ -n "$KEY" ] || { echo "The SEO system did not create a key."; exit 1; }
+            (cd "$K" && OFFICE_SEO_KEY="$KEY" $PHP artisan office:connect-seo https://seo.wanaan-bh.com >/dev/null) || { echo "Could not connect the SEO system."; exit 1; }
+            unset KEY OUT
+            # The key changed: forget the old project so it is found again with this key.
+            (cd "$K" && $PHP artisan tinker --execute='App\Models\Setting::write("seo_own_project", null);' >/dev/null 2>&1)
+            art office:seo-project
+          fi
+
+          if [ "$DO_PICTURES" = "true" ]; then
+            SEO=$(find_seo) || { echo "SEO system not found."; exit 1; }
+            PSKEY=$(cd "$SEO" && $PHP artisan tinker --execute='echo App\Models\Setting::read(App\Models\Setting::GOOGLE_PAGESPEED_KEY) ?? "";' 2>/dev/null | grep -oE 'AIza[0-9A-Za-z_-]{35}' | head -1)
+            [ -n "$PSKEY" ] || { echo "The SEO system has no PageSpeed key."; exit 1; }
+            (cd "$K" && PSKEY="$PSKEY" $PHP artisan tinker --execute='App\Models\Setting::write(App\Office\Website\PageShot::KEY, getenv("PSKEY"));' >/dev/null 2>&1) || { echo "Could not save the pictures key."; exit 1; }
+            unset PSKEY
+            echo "Website pictures are on."
+          fi
+
+          if [ "$DO_WP" = "true" ]; then
+            cd "$SHOP" || exit 1
+            mkdir -p wp-content/plugins/wanaan-office-it
+            cp "$K/wp-plugin/wanaan-office-it/wanaan-office-it.php" wp-content/plugins/wanaan-office-it/
+            wp plugin activate wanaan-office-it --quiet 2>&1 | tail -1
+            # A user only for the IT Manager: Shop manager, never an administrator.
+            wp user get office-it --field=ID >/dev/null 2>&1 || wp user create office-it office-it@kaleemperfume.com --role=shop_manager --quiet || { echo "Could not create the WordPress user."; exit 1; }
+            [ "$(wp user get office-it --field=roles)" = "shop_manager" ] || { echo "The WordPress user office-it is not a Shop manager; fix it by hand."; exit 1; }
+            # One live application password for the office.
+            for uuid in $(wp user application-password list office-it --name='Kaleem Office' --field=uuid 2>/dev/null); do wp user application-password delete office-it "$uuid" --quiet; done
+            PW=$(wp user application-password create office-it 'Kaleem Office' --porcelain 2>/dev/null)
+            [ -n "$PW" ] || { echo "Could not make an application password."; exit 1; }
+            (cd "$K" && OFFICE_WP_PASSWORD="$PW" $PHP artisan office:connect-wordpress https://kaleemperfume.com office-it) || exit 1
+            unset PW
+          fi
+          echo "Done."
+          REMOTE

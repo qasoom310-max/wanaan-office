@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Users · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Users · '.config('office.company.office_name')])
 
 @section('content')
     @include('settings._tabs')

@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Wanaan Office'])
+@extends('layouts.app', ['title' => config('office.company.office_name')])
 
 @section('content')
     @can('owner')

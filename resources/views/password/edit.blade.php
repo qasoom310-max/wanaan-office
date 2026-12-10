@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Password · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Password · '.config('office.company.office_name')])
 
 @section('content')
     <form method="POST" action="{{ route('password.update') }}" class="panel" style="max-width:420px">

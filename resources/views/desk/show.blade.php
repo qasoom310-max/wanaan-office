@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'My desk · Wanaan Office'])
+@extends('layouts.app', ['title' => 'My desk · '.config('office.company.office_name')])
 
 @section('content')
     @php
@@ -49,11 +49,7 @@
                         <b>{{ $question->question }}</b>
                         @if ($question->why)<div class="muted">{{ $question->why }}</div>@endif
                         <div class="meta"><span class="chip w">{{ $team->label($question->agent) }}</span></div>
-                        <form class="inline-form" method="POST" action="{{ route('questions.answer', $question) }}">
-                            @csrf
-                            <input class="field" name="answer" maxlength="2000" placeholder="Your answer" aria-label="Answer to: {{ $question->question }}" required>
-                            <button class="btn" type="submit">Save as fact</button>
-                        </form>
+                        @include('questions._answer')
                     </div>
                 @empty
                     <p class="muted">No questions. Managers add them when only you can answer.</p>

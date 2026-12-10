@@ -39,7 +39,7 @@ class Idea extends Model
     /** What to paste into Claude Code to build it. */
     public function forClaudeCode(): string
     {
-        return "Build this for Wanaan (approved by the owner on the AI office's IT board).\n\n"
+        return 'Build this for '.config('office.company.name')." (approved by the owner on the AI office's IT board).\n\n"
             ."Request: {$this->title}\nWhy: {$this->why}\nSize: {$this->size}\n\n"
             ."Requirement written by the IT Manager:\n".($this->requirement ?? '(not written yet)');
     }

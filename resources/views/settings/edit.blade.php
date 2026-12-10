@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Settings · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Settings · '.config('office.company.office_name')])
 
 @section('content')
     @include('settings._tabs')
@@ -83,10 +83,10 @@
         <ol class="muted" style="margin:0;padding-inline-start:18px">
             <li><a href="{{ route('website.plugin') }}">Download the plugin</a>, then in WordPress: Plugins → Add New → Upload plugin → choose the file → Install → Activate. To update it later, do the same and choose <b>Replace current with uploaded</b>.</li>
             <li>Users → Add New: a user only for the IT Manager (for example "office-it"), role <b>Shop manager</b>. Never an administrator.</li>
-            <li>Open that user → Application passwords → name it "Wanaan Office" → Add. Copy the password it shows.</li>
+            <li>Open that user → Application passwords → name it "{{ config('office.company.office_name') }}" → Add. Copy the password it shows.</li>
             <li>Paste the user name and that password here.</li>
         </ol>
-        <input class="field" type="url" name="wp_url" value="{{ old('wp_url', $wpUrl ?: 'https://www.wanaan-bh.com') }}" aria-label="Website address" required>
+        <input class="field" type="url" name="wp_url" value="{{ old('wp_url', $wpUrl ?: config('office.company.website_url')) }}" aria-label="Website address" required>
         <input class="field" type="text" name="wp_user" value="{{ old('wp_user', $wpUser) }}" placeholder="office-it" aria-label="WordPress user name" autocomplete="off" required>
         <input class="field" type="password" name="wp_password" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx" aria-label="Application password" autocomplete="off" required>
         <button class="btn" type="submit">Connect the website</button>

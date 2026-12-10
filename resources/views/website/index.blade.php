@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Website work · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Website work · '.config('office.company.office_name')])
 
 @php
     $asker = fn ($job) => $job->agent && $team->exists($job->agent) ? $team->label($job->agent) : ($job->user?->name ?? 'Someone');

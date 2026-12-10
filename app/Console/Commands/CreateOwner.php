@@ -52,12 +52,15 @@ class CreateOwner extends Command
     /**
      * What the owner already decided in planning, and what the agents already need to know.
      */
-    private function startingWork(User $owner): void
+    public static function startingWork(User $owner): void
     {
+        // The starting questions and IT board are Wanaan's own; another office starts with an empty desk.
+        $wanaan = config('office.profile') === 'wanaan';
+
         if (Fact::doesntExist()) {
             foreach ([
                 'Agents read company data only. They never change, approve, pay or publish anything; the owner decides.',
-                'No money leaves the company without the owner pressing Approve. The Accounts Manager may only flag and hold payments.',
+                $wanaan ? 'No money leaves the company without the owner pressing Approve. The Accounts Manager may only flag and hold payments.' : 'No money leaves the company without the owner pressing Approve.',
                 'Chat history is never deleted.',
                 'Marketing follows the keywords and calendar chosen in the SEO system, and is judged on enquiries and customers, not likes.',
             ] as $text) {
@@ -65,7 +68,7 @@ class CreateOwner extends Command
             }
         }
 
-        if (Question::doesntExist()) {
+        if ($wanaan && Question::doesntExist()) {
             foreach ([
                 ['acc', 'How many days can an entry stay in draft before it counts as late?', 'Without this I cannot flag delays fairly.'],
                 ['acc', 'Which staff are accountants and which are customer service?', 'So delays go to the right person in the weekly report.'],
@@ -81,7 +84,7 @@ class CreateOwner extends Command
             }
         }
 
-        if (Idea::doesntExist()) {
+        if ($wanaan && Idea::doesntExist()) {
             foreach ([
                 ['acc', 'Let the office read the ERP, read-only', 'Every report needs ERP data, and no agent may ever change it.', 'Small', 'done', 'Live: ERP pull request #73'],
                 ['mkt', 'Let the marketing team read the SEO system, read-only', 'Marketing should follow what the SEO system already chose.', 'Small', 'done', 'Live: SEO pull request #1'],

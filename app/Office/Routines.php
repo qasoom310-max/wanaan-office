@@ -131,7 +131,7 @@ class Routines
         if ($to->isNotEmpty()) {
             try {
                 Mail::to($to->pluck('email')->all())->send(new OfficeMail(
-                    'Your week at Wanaan',
+                    'Your week at '.config('office.company.name'),
                     preg_split('/\n+/', trim($reply->body)) ?: [],
                     [],
                     'Open My desk',

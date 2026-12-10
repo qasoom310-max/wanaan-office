@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Website plan · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Website plan · '.config('office.company.office_name')])
 
 @section('content')
     <div class="panel">

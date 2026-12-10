@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Facts · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Facts · '.config('office.company.office_name')])
 
 @section('content')
     <p class="muted" style="margin:0;max-width:70ch">Facts are things the owner has confirmed. Every agent reads them before it answers, so a fact is never asked again. Answering a question adds a fact.</p>

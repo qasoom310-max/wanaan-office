@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => '3D office · Wanaan Office'])
+@extends('layouts.app', ['title' => '3D office · '.config('office.company.office_name')])
 
 @push('head')
     @vite('resources/js/office3d.js')

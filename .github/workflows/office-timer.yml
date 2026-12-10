@@ -35,12 +35,14 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          # Kaleem's office (same code, its own folder) beats too once it is switched on.
+          KALEEM_PATH: ${{ vars.KALEEM_ENABLED == 'true' && 'domains/kaleemperfume.com/public_html/__office' || '' }}
         run: |
           end=$(( $(date +%s) + 340*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do
             echo "--- beat $(date -u +%H:%M)Z"
             ssh -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 "$SSH_TARGET" \
-              "cd $DEPLOY_PATH && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null & sleep 20; tail -3 $DEPLOY_PATH/storage/logs/tick.log 2>/dev/null" \
+              "for d in $DEPLOY_PATH $KALEEM_PATH; do (cd \$d && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null &); done; sleep 20; for d in $DEPLOY_PATH $KALEEM_PATH; do tail -2 \$d/storage/logs/tick.log 2>/dev/null; done" \
               || echo "beat failed, trying again next round"
             sleep 580
           done

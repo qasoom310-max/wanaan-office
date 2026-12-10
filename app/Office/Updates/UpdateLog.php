@@ -65,7 +65,12 @@ final class UpdateLog
         }
 
         $entries = [];
+        // An office opened later shows only its own news, not what was built before it.
+        $from = config('office.updates_from');
         foreach (glob($this->directory.'/*.json') ?: [] as $file) {
+            if (is_string($from) && basename($file) < $from) {
+                continue;
+            }
             try {
                 $entries[] = $this->read($file);
             } catch (InvalidArgumentException $e) {

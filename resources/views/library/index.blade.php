@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Library · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Library · '.config('office.company.office_name')])
 
 @section('content')
     <div class="desk-h">

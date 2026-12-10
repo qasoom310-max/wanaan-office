@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => $report->title.' · Wanaan Office'])
+@extends('layouts.app', ['title' => $report->title.' · '.config('office.company.office_name')])
 
 @section('content')
     <div class="inline-form no-print">

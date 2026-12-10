@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => "What's new · Wanaan Office"])
+@extends('layouts.app', ['title' => "What's new · ".config('office.company.office_name')])
 
 @section('content')
     <div data-updates-page="{{ $latest }}" style="display:grid;gap:4px">

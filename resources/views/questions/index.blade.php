@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Questions · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Questions · '.config('office.company.office_name')])
 
 @section('content')
     <p class="muted" style="margin:0;max-width:70ch">What each agent needs from you to work well. Answer one and it becomes a fact the agent always reads.</p>
@@ -9,12 +9,8 @@
                 <b>{{ $question->question }}</b>
                 <div class="muted">{{ $question->why }}</div>
                 <div class="meta"><span class="chip w">{{ $team->label($question->agent) }}</span></div>
-                @can('owner')
-                    <form class="inline-form" method="POST" action="{{ route('questions.answer', $question) }}">
-                        @csrf
-                        <input class="field" name="answer" maxlength="2000" placeholder="Your answer" aria-label="Answer" required>
-                        <button class="btn" type="submit">Save as fact</button>
-                    </form>
+                @can('boss')
+                    @include('questions._answer')
                 @endcan
             </div>
         @empty

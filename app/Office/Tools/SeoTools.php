@@ -2,6 +2,8 @@
 
 namespace App\Office\Tools;
 
+use App\Models\Question;
+use App\Office\Erp\ErpProblem;
 use App\Office\Seo\SeoClient;
 use Illuminate\Support\Carbon;
 
@@ -256,6 +258,57 @@ class SeoTools
                 fn (array $in): string => 'Adding searches to the weekly tracking',
                 fn (array $in): string => $this->json($this->seo->write('POST', 'research/track', array_filter(['keywords' => array_values((array) ($in['keywords'] ?? [])), 'country' => $in['country'] ?? null, 'language' => $in['language'] ?? null]), $p($in)))),
         ];
+    }
+
+    /**
+     * Ask the owner to open a new project in the SEO system (one tap on the Questions
+     * page). Agents never open one themselves: each new project reads a whole website,
+     * which costs money, and a project for the wrong site would be noise.
+     */
+    public function requestingProject(string $agent): AgentTool
+    {
+        return new AgentTool('seo_request_project', 'Ask the owner to open a new project in the SEO system for a website the company owns or is building, when your work needs it and seo_projects has none for it. The owner approves with one tap on the Questions page; then the project is opened, starts reading the website, and you may plan in it. Never for a competitor\'s website or a website we do not run.',
+            ['type' => 'object', 'properties' => [
+                'name' => ['type' => 'string', 'description' => 'The project name, e.g. the brand.'],
+                'website' => ['type' => 'string', 'description' => 'The website address, starting with https://.'],
+                'why' => ['type' => 'string', 'description' => 'What it is for, in one sentence.'],
+            ], 'required' => ['name', 'website', 'why']],
+            fn (array $in): string => 'Asking you to open an SEO project for '.mb_substr((string) ($in['website'] ?? ''), 0, 60),
+            function (array $in) use ($agent): string {
+                $name = trim((string) ($in['name'] ?? ''));
+                $website = trim((string) ($in['website'] ?? ''));
+                $why = trim((string) ($in['why'] ?? ''));
+                $host = SeoClient::host($website);
+                if ($name === '' || $why === '' || $host === null || ! preg_match('#^https?://#i', $website) || mb_strlen($website) > 255 || mb_strlen($name) > 255) {
+                    return 'Not asked: give a name, a full website address starting with https:// and why.';
+                }
+
+                try {
+                    foreach ($this->seo->get('projects')['data'] ?? [] as $project) {
+                        if (is_array($project) && is_string($project['website'] ?? null) && SeoClient::host($project['website']) === $host) {
+                            return 'Not asked: the SEO system already has it, project '.$project['id'].' ('.$project['name'].'). Use that one.';
+                        }
+                    }
+                } catch (ErpProblem $problem) {
+                    return 'Not asked: '.$problem->getMessage().'.';
+                }
+
+                foreach (Question::where('action', Question::OPEN_SEO_PROJECT)->whereNull('answered_at')->get() as $open) {
+                    if (SeoClient::host((string) ($open->action_data['website'] ?? '')) === $host) {
+                        return 'Not asked: it already waits for the owner on the Questions page.';
+                    }
+                }
+
+                Question::create([
+                    'agent' => $agent,
+                    'question' => 'Open a new project in the SEO system for '.$website.' ("'.mb_substr($name, 0, 80).'")?',
+                    'why' => mb_substr($why, 0, 500),
+                    'action' => Question::OPEN_SEO_PROJECT,
+                    'action_data' => ['name' => mb_substr($name, 0, 255), 'website' => $website],
+                ]);
+
+                return 'Asked: it waits for the owner\'s Yes on the Questions page. Do not plan in it before it appears in seo_projects.';
+            });
     }
 
     private function json(mixed $value): string

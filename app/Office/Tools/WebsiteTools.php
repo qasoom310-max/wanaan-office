@@ -13,7 +13,7 @@ use App\Office\Website\WordPressClient;
 use Closure;
 
 /**
- * The website (wanaan-bh.com) as tools. The IT Manager reads it anywhere, and changes
+ * The office's website (office.company.website) as tools. The IT Manager reads it anywhere, and changes
  * it only while working on a website request, so every change belongs to a request
  * and shows on the Website work page. Everyone may ask for website work.
  */
@@ -40,7 +40,7 @@ class WebsiteTools
     public function reading(): array
     {
         return [
-            new AgentTool('wp_find', 'Find pages, blog posts, products and rental car pages (type rbfw_item, the /rent/ pages) on wanaan-bh.com by words, by id or by their address. Gives id, type, title, status, language, address, and whether it is the home page or built with Elementor.',
+            new AgentTool('wp_find', 'Find pages, blog posts, products and rental car pages (type rbfw_item, the /rent/ pages) on '.config('office.company.website').' by words, by id or by their address. Gives id, type, title, status, language, address, and whether it is the home page or built with Elementor.',
                 ['type' => 'object', 'properties' => [
                     'q' => ['type' => 'string', 'description' => 'Words, an id, or a full address (https://…).'],
                     'type' => ['type' => 'string', 'enum' => self::TYPES, 'description' => 'Only this kind; leave out for all.'],
@@ -55,7 +55,7 @@ class WebsiteTools
 
                     return mb_strlen($text) > self::READ_LIMIT ? mb_substr($text, 0, self::READ_LIMIT).'… (cut: the page is long)' : $text;
                 }),
-            new AgentTool('wp_look', 'See a page of wanaan-bh.com as a visitor sees it: a picture of the whole page taken in a real browser (Google), on a phone or a computer. If the page already has a current written note, you get the note instead (pictures are costly); ask fresh to see it anyway. Takes about half a minute.',
+            new AgentTool('wp_look', 'See a page of '.config('office.company.website').' as a visitor sees it: a picture of the whole page taken in a real browser (Google), on a phone or a computer. If the page already has a current written note, you get the note instead (pictures are costly); ask fresh to see it anyway. Takes about half a minute.',
                 ['type' => 'object', 'properties' => [
                     'url' => ['type' => 'string', 'description' => 'The full address of the page (https://…), from wp_find or wp_read.'],
                     'device' => ['type' => 'string', 'enum' => ['mobile', 'desktop'], 'description' => 'Phone (most visitors) or computer. Default phone.'],
@@ -114,7 +114,7 @@ class WebsiteTools
 
                     return 'Noted. Every agent can read it with office_website_page.';
                 }),
-            new AgentTool('wp_titles', 'The Google title (Rank Math) of every published page, post, product and rental car on wanaan-bh.com as it is NOW, one short row each: id, type, name, address, language, the title set for Google (empty = none set, Google gets "Name - Wanaan"), whether it has a description, whether it is hidden from Google. Use it instead of the SEO system\'s page list to find pages to fix, because that list can be weeks old. Narrow it with problem, type, lang or url_contains.',
+            new AgentTool('wp_titles', 'The Google title (Rank Math) of every published page, post, product and rental car on '.config('office.company.website').' as it is NOW, one short row each: id, type, name, address, language, the title set for Google (empty = none set, Google gets "Name - '.config('office.company.name').'"), whether it has a description, whether it is hidden from Google. Use it instead of the SEO system\'s page list to find pages to fix, because that list can be weeks old. Narrow it with problem, type, lang or url_contains.',
                 ['type' => 'object', 'properties' => [
                     'problem' => ['type' => 'string', 'enum' => ['no_title', 'same_title', 'no_description', 'hidden', 'shown'], 'description' => 'no_title: no Google title set; same_title: the same Google title as another page; no_description; hidden: hidden from Google (noindex); shown: not hidden.'],
                     'type' => ['type' => 'string', 'enum' => self::TYPES],
@@ -391,7 +391,7 @@ class WebsiteTools
     public function sharing(): array
     {
         return [
-            new AgentTool('office_website_page', 'What the live website wanaan-bh.com shows, page by page, as the IT Manager last saw it: headings, offers, prices shown, buttons, language, problems. Give words or a page address; leave empty for the list of noted pages. If a note is missing or not current, ask the IT Manager (office_request_website) to look at the page.',
+            new AgentTool('office_website_page', 'What the live website '.config('office.company.website').' shows, page by page, as the IT Manager last saw it: headings, offers, prices shown, buttons, language, problems. Give words or a page address; leave empty for the list of noted pages. If a note is missing or not current, ask the IT Manager (office_request_website) to look at the page.',
                 ['type' => 'object', 'properties' => ['q' => ['type' => 'string', 'description' => 'Words from the page title or its address.']]],
                 fn (): string => 'Reading the website notes',
                 function (array $in): string {
@@ -416,7 +416,7 @@ class WebsiteTools
     public function asking(string $agent): array
     {
         return [
-            new AgentTool('office_request_website', 'Ask the IT Manager for work on the website wanaan-bh.com: change text, fix a mistake, set a Google title and description, put a blog draft up, publish something, change a price. Be exact: which page, what now, what instead, and why. He does it or refuses with a reason.',
+            new AgentTool('office_request_website', 'Ask the IT Manager for work on the website '.config('office.company.website').': change text, fix a mistake, set a Google title and description, put a blog draft up, publish something, change a price. Be exact: which page, what now, what instead, and why. He does it or refuses with a reason.',
                 ['type' => 'object', 'properties' => [
                     'title' => ['type' => 'string', 'description' => 'The work, in a short line.'],
                     'details' => ['type' => 'string', 'description' => 'Exactly what to change, and why.'],

@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Office\Instructions;
+use App\Office\Team;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * One code base, several offices (owner, 2026-12-10): OFFICE_PROFILE picks the company,
+ * and nothing of Wanaan's reaches Kaleem's agents.
+ */
+class OtherOfficeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        putenv('OFFICE_PROFILE');
+        unset($_ENV['OFFICE_PROFILE'], $_SERVER['OFFICE_PROFILE']);
+
+        parent::tearDown();
+    }
+
+    private function useProfile(string $profile): void
+    {
+        putenv("OFFICE_PROFILE={$profile}");
+        $_ENV['OFFICE_PROFILE'] = $_SERVER['OFFICE_PROFILE'] = $profile;
+        config(['office' => require config_path('office.php')]);
+        $this->app->forgetInstance(Team::class);
+    }
+
+    public function test_without_a_profile_the_office_is_wanaans_as_before(): void
+    {
+        $this->assertSame('wanaan', config('office.profile'));
+        $this->assertStringStartsWith('You work in the Wanaan AI office.', app(Instructions::class)->office());
+        $this->assertSame(resource_path('office/playbooks/mkt.md'), Instructions::playbookPath('mkt'));
+        $this->assertTrue(app(Team::class)->exists('limo'));
+    }
+
+    public function test_kaleems_office_has_its_own_company_team_routines_and_playbooks(): void
+    {
+        $this->useProfile('kaleem');
+
+        $this->assertSame(['sec', 'it', 'mkt'], array_keys(app(Team::class)->all()));
+        $this->assertSame(['marketing-plan', 'marketing-chase', 'owner-report'], array_keys(config('office.routines')));
+        $this->assertSame(resource_path('office/playbooks/kaleem/mkt.md'), Instructions::playbookPath('mkt'));
+        $this->assertFileExists(Instructions::playbookPath('mkt'));
+        $this->assertFileExists(Instructions::playbookPath('it'));
+        foreach (config('office.routines') as $routine) {
+            $this->assertTrue(app(Team::class)->exists($routine['agent']), 'Every routine belongs to an agent this office has.');
+        }
+
+        $prompt = app(Instructions::class)->office();
+        $this->assertStringContainsString('Kaleem Perfumes', $prompt);
+        $this->assertStringContainsString('kaleemperfume.com', $prompt);
+        $this->assertStringNotContainsString('Limousine', $prompt);
+        $this->assertStringNotContainsString('wanaan-bh.com', $prompt);
+    }
+
+    public function test_every_page_of_kaleems_office_opens_with_its_own_name(): void
+    {
+        $this->useProfile('kaleem');
+        $this->actingAs(User::factory()->owner()->create());
+
+        foreach (['desk', 'facts', 'it', 'library', 'office', 'office/3d', 'office/state', 'password', 'questions', 'reports', 'settings', 'updates', 'users', 'website', 'website-plan'] as $page) {
+            $response = $this->get('/'.$page);
+            $this->assertSame(200, $response->status(), "/{$page} answered ".$response->status());
+            if (! str_starts_with((string) $response->headers->get('Content-Type'), 'application/json')) {
+                $this->assertStringNotContainsString('Wanaan Office', (string) $response->getContent(), "/{$page} still says Wanaan Office.");
+            }
+        }
+        $this->get(route('manifest'))->assertOk()->assertJsonPath('name', 'Kaleem Office');
+    }
+
+    public function test_an_unknown_profile_stops_the_office_instead_of_running_as_wanaan(): void
+    {
+        putenv('OFFICE_PROFILE=nobody');
+        $_ENV['OFFICE_PROFILE'] = $_SERVER['OFFICE_PROFILE'] = 'nobody';
+
+        $this->expectException(\RuntimeException::class);
+        require config_path('office.php');
+    }
+}

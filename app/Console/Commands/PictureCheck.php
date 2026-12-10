@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  * Takes one picture of a public page to prove website pictures work, reports its size
  * and removes it again. Prints no key.
  */
-#[Signature('office:picture-check {url=https://www.wanaan-bh.com/ : the page to picture}')]
+#[Signature('office:picture-check {url? : the page to picture (default: the office\'s website home page)}')]
 #[Description('Check that website pictures (Google PageSpeed) work')]
 class PictureCheck extends Command
 {
@@ -26,7 +26,7 @@ class PictureCheck extends Command
         }
         $started = microtime(true);
         try {
-            $path = $shots->take((string) $this->argument('url'), 'mobile', 'web-shots/checks');
+            $path = $shots->take((string) ($this->argument('url') ?? rtrim((string) config('office.company.website_url'), '/').'/'), 'mobile', 'web-shots/checks');
         } catch (WebsiteProblem $problem) {
             $this->error('No picture: '.$problem->getMessage().'.');
 

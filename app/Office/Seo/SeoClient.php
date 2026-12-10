@@ -90,6 +90,55 @@ class SeoClient
         return (array) $response->json();
     }
 
+    /**
+     * Open a project for a website in the SEO system, within the office key's allowance
+     * (the SEO system decides and counts). When the website already has a project this
+     * office may read, that one comes back instead. Either way the office may then write
+     * into it.
+     *
+     * @return array{id: int, created: bool}|array{refused: string}
+     *
+     * @throws ErpProblem
+     */
+    public function openProject(string $name, string $website, ?string $facts = null): array
+    {
+        try {
+            $response = Http::withToken((string) Setting::read(self::KEY))->acceptJson()->timeout(60)
+                ->post(rtrim((string) Setting::read(self::URL), '/').'/api/office/v1/projects', array_filter(['name' => $name, 'website' => $website, 'facts' => $facts], fn ($value): bool => $value !== null && $value !== ''));
+        } catch (ConnectionException) {
+            throw new ErpProblem('the SEO system could not be reached; try again in a few minutes');
+        }
+
+        if (in_array($response->status(), [403, 409, 422], true)) {
+            $errors = $response->json('errors');
+
+            return ['refused' => (string) ($response->json('error') ?? (is_array($errors) ? implode(' ', array_merge(...array_values($errors))) : ($response->json('message') ?? 'refused')))];
+        }
+        if (! $response->successful() || ! is_numeric($response->json('data.id'))) {
+            throw new ErpProblem($response->status() === 401 ? 'the SEO system refused the office key' : 'the SEO system answered with an error ('.$response->status().')');
+        }
+
+        $id = (int) $response->json('data.id');
+        $writes = $this->writeProjects();
+        if (! in_array($id, $writes, true)) {
+            $writes[] = $id;
+            Setting::write(self::WRITE_PROJECT, implode(',', $writes));
+        }
+
+        return ['id' => $id, 'created' => (bool) $response->json('created')];
+    }
+
+    /** The host of a website address, lower case and without "www.", or null when it has none. */
+    public static function host(string $website): ?string
+    {
+        $host = parse_url(trim($website), PHP_URL_HOST);
+        if (! is_string($host) || $host === '') {
+            return null;
+        }
+
+        return preg_replace('/^www\./', '', strtolower($host));
+    }
+
     public function isConnected(): bool
     {
         return filled(Setting::read(self::URL)) && filled(Setting::read(self::KEY));

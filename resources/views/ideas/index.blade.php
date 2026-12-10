@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'IT board · Wanaan Office'])
+@extends('layouts.app', ['title' => 'IT board · '.config('office.company.office_name')])
 
 @section('content')
     <p class="muted" style="margin:0;max-width:75ch">Improvements the team asks IT for. Nothing is built until you approve it. Once you approve, the IT Manager writes the requirement; then copy it into Claude Code to build it.</p>

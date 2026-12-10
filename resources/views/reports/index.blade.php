@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Monthly reports · Wanaan Office'])
+@extends('layouts.app', ['title' => 'Monthly reports · '.config('office.company.office_name')])
 
 @section('content')
     <p class="muted" style="margin:0;max-width:75ch">Each manager's improvement report, one per month: what went well, what is wrong, what to improve, and what they need. Written on the 1st of each month about the month before; a manager may also write or update this month's when you ask.</p>

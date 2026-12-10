@@ -198,11 +198,13 @@ class Team
         if ($agent === 'it') {
             array_push($tools, ...$office->websitePlan());
         }
-        // The IT Manager (the new website) and the Marketing Manager (wanaan-bh.com) may
+        // The IT Manager (the new website) and the Marketing Manager (the company website) may
         // plan in the SEO system: sections, main pages and the article calendar of the
-        // projects the office key may write into — the SEO system enforces its own rules.
+        // projects the office key may write into — the SEO system enforces its own rules —
+        // and ask the owner to open a new project (one tap on the Questions page).
         if (in_array($agent, ['it', 'mkt'], true) && in_array('seo', $sources, true)) {
             array_push($tools, ...app(SeoTools::class)->writing($this->title($agent)));
+            $tools[] = app(SeoTools::class)->requestingProject($agent);
         }
         // The Marketing Manager may also research on his own (owner, 2026-12-10), within the
         // monthly budget the SEO system holds; it shows on that project's activity page.

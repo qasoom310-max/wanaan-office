@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => $entry->title." · What's new · Wanaan Office"])
+@extends('layouts.app', ['title' => $entry->title." · What's new · ".config('office.company.office_name')])
 
 @section('content')
     <div data-updates-page="{{ $entry->key === $latest ? $latest : '' }}">

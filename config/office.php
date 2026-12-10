@@ -11,7 +11,31 @@
 | its real data and scheduled work.
 */
 
-return [
+$office = [
+    /*
+    | Which company this office works for. One code base runs several offices, each in
+    | its own folder with its own database: OFFICE_PROFILE picks the company, and
+    | config/offices/<profile>.php replaces the parts below that differ (the company,
+    | the team, the routines). Without it, the office is Wanaan's, exactly as before.
+    */
+    'profile' => env('OFFICE_PROFILE', 'wanaan'),
+
+    'company' => [
+        'name' => 'Wanaan',
+        'office_name' => 'Wanaan Office',
+        // The website the IT Manager works on and the Marketing Manager owns.
+        'website' => 'wanaan-bh.com',
+        'website_url' => 'https://www.wanaan-bh.com',
+        // What the web search is about.
+        'web_area' => 'Bahrain and the Gulf',
+        // Read by every agent on every turn.
+        'about' => 'You work in the Wanaan AI office. Wanaan is a business in Bahrain with four sections that earn: Limousine, Rent A Car, Chauffeur service (for companies) and Sightseeing; plus a shop and accounting, all run on its own ERP. The office is a team of AI agents, each with its own job; the owner leads it.',
+        'goal' => '- The goal of the whole office: bring every Bahrain section to its monthly target and make it run without the owner, before any expansion to another country. The owner\'s time is the bottleneck: when one section is pushed, the others drop. So in your work, say which section and target it serves, prefer what takes work off the owner (a system, a routine, staff, an agent) over what needs more of the owner, and when expansion, a new country or a new big project comes up, remind the owner of this rule. The targets are in the facts below.',
+        'cycle' => '- The weekly cycle (Bahrain time, the week starts Sunday): Saturday the Trend Researcher sends the Marketing Manager a short brief · Sunday the Limousine and Rent A Car Managers give the Accounts Manager their week (income, expenses, bookings against target and last month), and the Marketing Manager writes the next 14 days\' plan and files the website work · any day the IT Manager does the website jobs (risky ones wait for Mohmd) · Monday the Accounts Manager checks the numbers and the ERP for a clean year-end audit · Wednesday the Marketing Manager checks his jobs and chases what is late · Thursday the Secretary writes the owner\'s one weekly report. On the 1st every manager writes a monthly report.',
+        // An extra website rule for the IT Manager (empty for Wanaan).
+        'website_note' => '',
+    ],
+
     'model' => 'claude-opus-5-5',
 
     // US dollars per million tokens: input, output, writing to the cache (5-minute) and
@@ -237,3 +261,14 @@ return [
         ],
     ],
 ];
+
+$profile = (string) $office['profile'];
+if ($profile !== 'wanaan') {
+    $file = __DIR__.'/offices/'.basename($profile).'.php';
+    if (! is_file($file)) {
+        throw new RuntimeException("OFFICE_PROFILE is \"{$profile}\" but config/offices/{$profile}.php does not exist.");
+    }
+    $office = array_replace($office, require $file);
+}
+
+return $office;

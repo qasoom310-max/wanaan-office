@@ -25,7 +25,7 @@ class MailTest extends Command
         }
         try {
             Mail::to($user->email)->send(new OfficeMail('The office can send email', [
-                'This is a test from Wanaan Office. From now on, website changes that wait for a check are emailed to the people who approve them, and the owner gets the Thursday week report.',
+                'This is a test from '.config('office.company.office_name').'. From now on, website changes that wait for a check are emailed to the people who approve them, and the owner gets the Thursday week report.',
             ], [], 'Open the office', route('website')));
         } catch (Throwable $e) {
             $this->error('Not sent: '.mb_substr($e->getMessage(), 0, 300));

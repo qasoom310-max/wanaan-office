@@ -20,6 +20,15 @@ use App\Http\Middleware\EnsurePasswordChanged;
 use App\Office\Website\WebsiteWork;
 use Illuminate\Support\Facades\Route;
 
+// The installable app's name follows the office (Wanaan Office, Kaleem Office…).
+Route::get('app.webmanifest', function () {
+    $manifest = (array) json_decode((string) file_get_contents(public_path('manifest.webmanifest')), true);
+    $manifest['name'] = config('office.company.office_name');
+    $manifest['description'] = config('office.company.name')."'s AI team, one desk each";
+
+    return response()->json($manifest, 200, ['Content-Type' => 'application/manifest+json']);
+})->name('manifest');
+
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:20,1');

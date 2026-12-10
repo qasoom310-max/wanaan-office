@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Wanaan Office' }}</title>
+    <title>{{ $title ?? config('office.company.office_name') }}</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="{{ route('manifest') }}">
     <meta name="theme-color" content="#4f46e5">
     <script>
         // "Install app": shown only when Chrome/Edge offer to install this site and it isn't installed yet.
@@ -38,7 +38,7 @@
             $changesWaiting = $approver ? \App\Models\WebChange::awaitingCheck()->count() : 0;
         @endphp
         <header class="top">
-            <div class="brand">Wanaan Office <small>{{ $me->name }} · {{ $isBoss ? 'Owner' : ($approver ? 'Website approvals' : 'Staff') }}</small></div>
+            <div class="brand">{{ config('office.company.office_name') }} <small>{{ $me->name }} · {{ $isBoss ? 'Owner' : ($approver ? 'Website approvals' : 'Staff') }}</small></div>
             <nav class="tabs" aria-label="Pages">
                 @if ($isBoss)
                     <a href="{{ route('desk') }}" @if(request()->routeIs('desk')) aria-current="page" @endif>My desk @if($needsMe)<span class="n">{{ $needsMe }}</span>@endif</a>
