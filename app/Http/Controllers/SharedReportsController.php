@@ -19,7 +19,7 @@ class SharedReportsController extends Controller
     public function __invoke(Request $request, Team $team): JsonResponse
     {
         $key = (string) $request->bearerToken();
-        if (! OfficeSwitch::ready() || ! hash_equals((string) config('office.offices_key'), $key)) {
+        if (! OfficeSwitch::ready() || ! hash_equals(OfficeSwitch::keyFor('shared-reports'), $key)) {
             return response()->json(['error' => 'Not allowed.'], 403);
         }
 

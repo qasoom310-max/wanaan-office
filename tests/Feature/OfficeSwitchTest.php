@@ -41,23 +41,23 @@ class OfficeSwitchTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_a_forged_old_or_misdirected_pass_signs_nobody_in(): void
+    public function test_a_forged_old_misdirected_or_outdated_pass_signs_nobody_in(): void
     {
-        User::factory()->owner()->create(['email' => 'boss@example.com']);
+        $owner = User::factory()->owner()->create(['email' => 'boss@example.com']);
         $switch = app(OfficeSwitch::class);
 
-        $this->assertNull($switch->check($switch->pass('boss@example.com', 'kaleem')), 'A pass for Kaleem does not open Wanaan.');
-        $this->assertNull($switch->check(explode('.', $switch->pass('boss@example.com', 'wanaan'))[0].'.'.str_repeat('0', 64)));
-        $this->travel(2)->minutes();
-        $old = $switch->pass('boss@example.com', 'wanaan');
-        $this->travelBack();
-        $this->assertNotNull($switch->check($switch->pass('boss@example.com', 'wanaan')));
-        $this->travel(5)->minutes();
-        $this->assertNull($switch->check($switch->pass('boss@example.com', 'wanaan').'x'));
-        unset($old);
+        $this->assertSame($owner->id, $switch->check($switch->pass($owner, 'wanaan'))?->id);
+        $this->assertNull($switch->check($switch->pass($owner, 'kaleem')), 'A pass for Kaleem does not open Wanaan.');
+        $this->assertNull($switch->check(explode('.', $switch->pass($owner, 'wanaan'))[0].'.'.str_repeat('0', 64)), 'Forged.');
+        $this->assertNull($switch->check($switch->pass($owner, 'wanaan', time() - 1)), 'Expired.');
 
+        $pass = $switch->pass($owner, 'wanaan');
+        $owner->forceFill(['password' => 'a-new-password'])->save();
+        $this->assertNull($switch->check($pass), 'A password changed or reset in one office stops the switch.');
+
+        $pass = $switch->pass($owner->refresh(), 'wanaan');
         config(['office.offices_key' => null]);
-        $this->assertNull($switch->check($switch->pass('boss@example.com', 'wanaan')), 'Without the shared key, no pass works.');
+        $this->assertNull($switch->check($pass), 'Without the shared key, no pass works.');
     }
 
     public function test_staff_get_no_switch(): void
@@ -70,13 +70,14 @@ class OfficeSwitchTest extends TestCase
         MonthlyReport::create(['agent' => 'mkt', 'month' => '2026-11', 'title' => 'November', 'body' => 'Orders up.']);
         $this->getJson(route('shared.reports'))->assertForbidden();
         $this->getJson(route('shared.reports'), ['Authorization' => 'Bearer wrong'])->assertForbidden();
-        $this->getJson(route('shared.reports'), ['Authorization' => 'Bearer '.str_repeat('k', 40)])->assertOk()->assertJsonPath('reports.0.title', 'November');
+        $this->getJson(route('shared.reports'), ['Authorization' => 'Bearer '.str_repeat('k', 40)])->assertForbidden();
+        $this->getJson(route('shared.reports'), ['Authorization' => 'Bearer '.OfficeSwitch::keyFor('shared-reports')])->assertOk()->assertJsonPath('reports.0.title', 'November');
 
         Http::fake(['office.wanaan-bh.com/kaleem/shared/reports*' => Http::response(['office' => 'Kaleem', 'reports' => [['report_id' => 3, 'title' => 'Kaleem November']]])]);
         $tool = collect(app(Team::class)->toolsFor('mkt'))->firstWhere('name', 'office_other_offices_reports');
         $this->assertNotNull($tool);
         $this->assertStringContainsString('Kaleem November', ($tool->run)(['office' => 'kaleem']));
-        Http::assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Bearer '.str_repeat('k', 40)));
+        Http::assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Bearer '.OfficeSwitch::keyFor('shared-reports')));
 
         $this->assertNull(collect(app(Team::class)->toolsFor('res'))->firstWhere('name', 'office_other_offices_reports'), 'Employees do not get it.');
     }

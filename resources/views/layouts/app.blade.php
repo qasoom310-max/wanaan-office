@@ -40,7 +40,7 @@
             $changesWaiting = $approver ? \App\Models\WebChange::awaitingCheck()->count() : 0;
         @endphp
         <header class="top">
-            @php $otherOffices = $me->isOwner() ? \App\Office\OfficeSwitch::others() : []; @endphp
+            @php $otherOffices = $me->isOwner() && \App\Office\OfficeSwitch::ready() ? \App\Office\OfficeSwitch::others() : []; @endphp
             <div class="brand">@if ($otherOffices)<details class="office-switch">
                     <summary title="Change office">{{ config('office.company.office_name') }} <span aria-hidden="true">▾</span></summary>
                     <div class="office-switch-menu" role="menu">

@@ -197,7 +197,7 @@ class OfficeTools
                     return 'No such office.';
                 }
                 try {
-                    $response = Http::withToken((string) config('office.offices_key'))->acceptJson()->timeout(20)
+                    $response = Http::withToken(OfficeSwitch::keyFor('shared-reports'))->acceptJson()->timeout(20)
                         ->get(rtrim((string) config('office.offices_url'), '/').$office['path'].'/shared/reports', array_filter(['report_id' => $in['report_id'] ?? null]));
                 } catch (ConnectionException) {
                     return 'That office did not answer; try later.';
