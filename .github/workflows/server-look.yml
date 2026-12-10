@@ -1,4 +1,4 @@
-name: Server look (manual, read-only)
+name: Server look (manual)
 
 # Lists folder names only, to plan a second office. Prints no file contents or keys.
 on:
@@ -14,10 +14,7 @@ jobs:
       - run: |
           mkdir -p ~/.ssh
           ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
-      - name: Look
-        env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      - name: Remove the leaked Hostinger auto-login file (owner approved, 2026-12-10)
         run: |
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            "echo '--- wp-cli:'; which wp; wp --version 2>&1 | head -1; cd ~/domains/kaleemperfume.com/public_html && echo '--- kaleem plugins:' && wp plugin list --status=active --field=name 2>&1 | head -40; echo '--- kaleem theme:'; wp theme list --status=active --field=name 2>&1; echo '--- kaleem langs/counts:'; wp post list --post_type=page --format=count 2>&1; wp post list --post_type=product --format=count 2>&1; wp post list --post_type=post --format=count 2>&1; wp option get siteurl 2>&1; echo '--- wanaan office user plugin in wanaan wp:'; cd ~/domains/wanaan-bh.com/public_html && wp plugin list --field=name 2>&1 | grep -i office"
-
+            "cd ~/domains/wanaan-bh.com/public_html && if [ -f create_autologin_vj2zrzn51a2iknh.php ]; then rm -f create_autologin_vj2zrzn51a2iknh.php && echo 'Removed.'; else echo 'Already gone.'; fi; [ -f create_autologin_vj2zrzn51a2iknh.php ] && echo 'STILL THERE' || echo 'Checked: not there.'"
