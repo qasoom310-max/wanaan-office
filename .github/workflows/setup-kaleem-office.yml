@@ -106,8 +106,12 @@ jobs:
           fi
 
           find_seo() {
-            for env in "$HOME"/domains/*/public_html/.env "$HOME"/domains/*/public_html/*/.env; do
+            for env in "$HOME"/domains/*/public_html/.env "$HOME"/domains/*/public_html/*/.env "$HOME"/public_html/.env "$HOME"/public_html/*/.env; do
               [ -f "$env" ] && grep -qE '^APP_URL="?https?://seo\.wanaan-bh\.com/?"?$' "$env" && { dirname "$env"; return 0; }
+            done
+            # Wherever it is on the account: the Laravel app that has the SEO system's Campaign model.
+            for art in $(find "$HOME" -maxdepth 6 -name artisan -type f -not -path '*/vendor/*' 2>/dev/null); do
+              [ -f "$(dirname "$art")/app/Models/Campaign.php" ] && { dirname "$art"; return 0; }
             done
             return 1
           }
