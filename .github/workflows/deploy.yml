@@ -74,9 +74,12 @@ jobs:
           - office: wanaan
             site: office.wanaan-bh.com
             path: ''
+          # Another office: its code in ~/offices/<name> (outside every web folder), its public
+          # folder linked into Wanaan's as public/<name>, so it answers at office.wanaan-bh.com/<name>.
+          # Also add --exclude='/public/<name>' to the rsync below, or Wanaan's deploy removes the link.
           - office: kaleem
-            site: office.kaleemperfume.com
-            path: domains/kaleemperfume.com/public_html/__office
+            site: office.wanaan-bh.com/kaleem
+            path: offices/kaleem
     env:
       # The server's command-line PHP must be 8.4 or newer. Set the repository variable PHP_BIN
       # (for example /opt/alt/php84/usr/bin/php) when plain "php" on the server is older.
@@ -85,8 +88,7 @@ jobs:
       SKIP: ${{ matrix.office == 'kaleem' && vars.KALEEM_ENABLED != 'true' }}
       DEST: ${{ matrix.path || secrets.DEPLOY_PATH }}
       SITE_URL: ${{ matrix.office == 'wanaan' && (vars.SITE_URL || 'https://office.wanaan-bh.com') || format('https://{0}', matrix.site) }}
-      # Where the deploy checks the site answers: Kaleem's own address once it exists in hPanel.
-      CHECK_URL: ${{ matrix.office == 'kaleem' && vars.KALEEM_CHECK_URL || '' }}
+      WANAAN_PATH: ${{ secrets.DEPLOY_PATH }}
 
     steps:
       - uses: actions/checkout@v4
@@ -132,6 +134,12 @@ jobs:
             "$PHP_BIN -r 'if (version_compare(PHP_VERSION, \"8.4.1\", \"<\")) { fwrite(STDERR, \"Server PHP is \".PHP_VERSION.\"; 8.4.1 or newer is needed. Set the PHP_BIN repository variable.\".PHP_EOL); exit(1); } echo \"Server PHP \".PHP_VERSION.PHP_EOL;'"
 
       # The server keeps its own settings, database, keys, uploads, logs and sessions: none are overwritten or deleted.
+      - name: Make the office's folder
+        if: env.SKIP != 'true'
+        run: |
+          ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p $DEST"
+
       - name: Rsync to Hostinger
         if: env.SKIP != 'true'
         run: |
@@ -151,6 +159,7 @@ jobs:
             --exclude='storage/framework/testing/' \
             --exclude='public/storage' \
             --exclude='public/hot' \
+            --exclude='/public/kaleem' \
             -e "ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4" \
             ./ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:$DEST/
 
@@ -168,7 +177,12 @@ jobs:
                $PHP_BIN artisan key:generate --force; \
              fi && \
              if [ ! -f database/database.sqlite ]; then touch database/database.sqlite && chmod 600 database/database.sqlite; fi && \
-             if [ '$OFFICE' != 'wanaan' ] && ! grep -q '^OFFICE_PROFILE=' .env; then echo 'OFFICE_PROFILE=$OFFICE' >> .env; fi && \
+             if [ '$OFFICE' != 'wanaan' ]; then \
+               grep -q '^OFFICE_PROFILE=' .env || echo 'OFFICE_PROFILE=$OFFICE' >> .env; \
+               grep -q '^SESSION_COOKIE=' .env || echo '${{ matrix.office }}_office_session' | sed 's/^/SESSION_COOKIE=/' >> .env; \
+               grep -q '^SESSION_PATH=/$OFFICE' .env || { grep -v '^SESSION_PATH=' .env > .env.tmp; echo 'SESSION_PATH=/$OFFICE' >> .env.tmp; chmod 600 .env.tmp; mv .env.tmp .env; }; \
+               ln -sfn \$(pwd)/public $WANAAN_PATH/public/$OFFICE; \
+             fi && \
              $PHP_BIN artisan migrate --force && \
              $PHP_BIN artisan optimize:clear && \
              $PHP_BIN artisan config:cache && \
@@ -179,7 +193,7 @@ jobs:
       - name: Check the site answers
         if: env.SKIP != 'true'
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "${CHECK_URL:-$SITE_URL}/login")
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE_URL/login")
           echo "Login page answered $code"
           test "$code" = "200"
 
@@ -187,7 +201,7 @@ jobs:
         if: env.SKIP != 'true'
         run: |
           for path in .env database/database.sqlite composer.json storage/logs/laravel.log; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "${CHECK_URL:-$SITE_URL}/$path")
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE_URL/$path")
             echo "$path answered $code"
             if [ "$code" = "200" ]; then echo "PRIVATE FILE IS PUBLIC: $path"; exit 1; fi
           done

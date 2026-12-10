@@ -2,6 +2,9 @@
 # Everything is sent into public/, so settings, the database and the code can never be downloaded.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Another office lives under this address (public/kaleem → its own folder): /kaleem gets its slash.
+    RewriteCond %{DOCUMENT_ROOT}/public/$1/index.php -f
+    RewriteRule ^([a-z0-9-]+)$ /$1/ [R=301,L]
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 

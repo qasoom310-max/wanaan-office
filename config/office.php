@@ -20,6 +20,21 @@ $office = [
     */
     'profile' => env('OFFICE_PROFILE') ?: 'wanaan',
 
+    /*
+    | Every office, all under one address (owner, 2026-12-10): the switcher in the menu
+    | takes an owner from one to another in one tap, already signed in. `path` is where
+    | the office lives under office.wanaan-bh.com. A new office: add it here, add
+    | config/offices/<name>.php, and add it to the deploy.
+    */
+    'offices' => [
+        'wanaan' => ['name' => 'Wanaan', 'path' => ''],
+        'kaleem' => ['name' => 'Kaleem', 'path' => '/kaleem'],
+    ],
+    // The same secret in every office's .env, so one office can vouch for its owner to the next
+    // and managers can read the other offices' monthly reports.
+    'offices_key' => env('OFFICES_KEY'),
+    'offices_url' => env('OFFICES_URL', 'https://office.wanaan-bh.com'),
+
     'company' => [
         'name' => 'Wanaan',
         'office_name' => 'Wanaan Office',

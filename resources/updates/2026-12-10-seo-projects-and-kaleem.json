@@ -1,18 +1,20 @@
 {
     "area": "office",
-    "title": "A second office for Kaleem, and new SEO projects on one tap",
+    "title": "All offices in one place: Kaleem's office, one-tap switching, and wider thinking",
     "points": [
-        "Kaleem Perfumes gets its own office with a Secretary, a Marketing Manager and an IT Manager, at office.kaleemperfume.com.",
+        "Kaleem Perfumes gets its own office with a Secretary, a Marketing Manager and an IT Manager, at office.wanaan-bh.com/kaleem.",
+        "Owners change office in one tap: press the office name at the top left and pick the other office. You arrive already signed in.",
+        "Managers can read the other offices' monthly reports, to understand the market and what the whole group can do.",
         "The Marketing and IT Managers can ask you to open a new project in the SEO system. You answer Yes or No on the Questions page."
     ],
     "details": [
-        "Until now there was one office, for Wanaan. Kaleem's office runs the same way, but it is separate: its own chats, budget ($30 a month), website (kaleemperfume.com) and SEO project. Its agents never see Wanaan's work, and Wanaan's never see Kaleem's. Every improvement to the office reaches both.",
-        "Each office now finds or opens its own project in the SEO system by itself when it is set up.",
-        "Agents cannot open SEO projects themselves: each new project reads a whole website, which costs money, and a project for the wrong website is noise. When the Marketing or IT Manager needs one, the request comes to your Questions with a Yes and a No button. On Yes the project opens at once, starts reading the website, and the agents can plan in it. If the SEO system refuses, the question stays open with the reason."
+        "Until now there was one office, for Wanaan. Every office now lives at the same address, office.wanaan-bh.com: Wanaan's at the start, Kaleem's at /kaleem, and the next companies the same way. Each office is separate: its own chats, budget, agents, website and SEO project. Every improvement to the office reaches all of them.",
+        "Changing office: an owner presses the office name at the top left and picks another office. The office you leave vouches for you to the next one for one minute, once, so you never sign in twice. Your password is the same everywhere.",
+        "Managers may read the other offices' monthly reports only (never their chats), as another company's figures: for ideas and the bigger picture, never presented as their own office's numbers.",
+        "Agents cannot open SEO projects themselves: each new project reads a whole website, which costs money. When the Marketing or IT Manager needs one, the request comes to your Questions with a Yes and a No button. On Yes the project opens at once. If the SEO system refuses, the question stays open with the reason."
     ],
     "guide": [
-        "Open My desk or Questions.",
-        "A request to open an SEO project shows the website and why it is needed.",
-        "Press \"Yes, open it\" to open the project, or \"No\" to refuse it."
+        "To change office: press the office name at the top left (for example \"Wanaan Office ▾\") and pick the other office.",
+        "To answer a request for an SEO project: open My desk or Questions and press \"Yes, open it\" or \"No\"."
     ]
 }

@@ -1,6 +1,9 @@
 import './office.js';
 import { esc, markdown } from './chat-format';
 
+// This office's address prefix ("" or e.g. "/kaleem"), so calls never reach another office.
+const officeBase = document.querySelector('meta[name="office-base"]')?.content ?? '';
+
 // "Copy for Claude Code" and any other copy button: copies, then says so.
 document.addEventListener('click', async (e) => {
     const button = e.target.closest('[data-copy]');
@@ -51,7 +54,7 @@ document.addEventListener('click', async (e) => {
     };
 
     const load = async (thread) => {
-        const response = await fetch('/office/history?channel=' + encodeURIComponent(thread.dataset.channel), { headers: { Accept: 'application/json' } });
+        const response = await fetch(officeBase + '/office/history?channel=' + encodeURIComponent(thread.dataset.channel), { headers: { Accept: 'application/json' } });
         if (!response.ok) return null;
         const data = await response.json();
         render(thread, data);
@@ -91,7 +94,7 @@ document.addEventListener('click', async (e) => {
             sent.append('channel', thread.dataset.channel);
             sent.append('body', body);
             try {
-                const response = await fetch('/office/chat', { method: 'POST', body: sent, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfMeta.content } });
+                const response = await fetch(officeBase + '/office/chat', { method: 'POST', body: sent, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfMeta.content } });
                 if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Not sent');
                 box.value = '';
                 thread.dataset.reloadWhenDone = '1';

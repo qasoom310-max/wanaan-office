@@ -69,7 +69,8 @@ class OtherOfficeTest extends TestCase
             $response = $this->get('/'.$page);
             $this->assertSame(200, $response->status(), "/{$page} answered ".$response->status());
             if (! str_starts_with((string) $response->headers->get('Content-Type'), 'application/json')) {
-                $this->assertStringNotContainsString('Wanaan Office', (string) $response->getContent(), "/{$page} still says Wanaan Office.");
+                $this->assertMatchesRegularExpression('#<title>[^<]*Kaleem Office</title>#', (string) $response->getContent(), "/{$page} is not titled Kaleem Office.");
+                $this->assertStringNotContainsString('www.wanaan-bh.com', strip_tags((string) $response->getContent()), "/{$page} shows Wanaan's website.");
             }
         }
         $this->get(route('manifest'))->assertOk()->assertJsonPath('name', 'Kaleem Office');

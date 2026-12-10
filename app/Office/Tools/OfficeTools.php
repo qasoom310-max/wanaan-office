@@ -11,8 +11,11 @@ use App\Models\MonthlyReport;
 use App\Models\PlanPage;
 use App\Models\Question;
 use App\Office\Instructions;
+use App\Office\OfficeSwitch;
 use App\Office\Spending;
 use App\Office\Team;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 
 /**
  * The office itself as tools: what the Secretary reads to keep track, and the two
@@ -170,6 +173,43 @@ class OfficeTools
     /**
      * Open a file attached earlier in this same conversation (never another chat's).
      */
+    /**
+     * The owner's other offices' monthly reports, read only (owner, 2026-12-10): for the
+     * bigger picture, the market and what the group can do. Managers only.
+     */
+    public function otherOfficesReports(): ?AgentTool
+    {
+        $others = OfficeSwitch::others();
+        if ($others === [] || ! OfficeSwitch::ready()) {
+            return null;
+        }
+        $names = implode(', ', array_map(fn (string $key, array $office): string => $key.' ('.$office['name'].')', array_keys($others), $others));
+
+        return new AgentTool('office_other_offices_reports', 'The monthly reports of the owner\'s OTHER companies\' offices ('.$names.'): without report_id, the list of their managers\' reports; with report_id, one whole report. Read them to understand the market, what the group can already do, and ideas worth borrowing; read last month\'s first. They are another company\'s figures: never present them as ours, and never send our data to them.',
+            ['type' => 'object', 'properties' => [
+                'office' => ['type' => 'string', 'enum' => array_keys($others)],
+                'report_id' => ['type' => 'integer', 'description' => 'The report to read in full; leave out for the list.'],
+            ], 'required' => ['office']],
+            fn (array $in): string => 'Reading the '.($others[(string) ($in['office'] ?? '')]['name'] ?? 'other').' office\'s monthly reports',
+            function (array $in) use ($others): string {
+                $office = $others[(string) ($in['office'] ?? '')] ?? null;
+                if ($office === null) {
+                    return 'No such office.';
+                }
+                try {
+                    $response = Http::withToken((string) config('office.offices_key'))->acceptJson()->timeout(20)
+                        ->get(rtrim((string) config('office.offices_url'), '/').$office['path'].'/shared/reports', array_filter(['report_id' => $in['report_id'] ?? null]));
+                } catch (ConnectionException) {
+                    return 'That office did not answer; try later.';
+                }
+                if (! $response->successful()) {
+                    return 'That office refused ('.$response->status().'): '.($response->json('error') ?? 'no reason').'.';
+                }
+
+                return $this->json($response->json());
+            });
+    }
+
     /** The full owner-approved strategy behind an agent's short playbook, read on demand. */
     public function readPlaybook(string $agent): ?AgentTool
     {

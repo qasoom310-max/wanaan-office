@@ -37,7 +37,7 @@ jobs:
           SSH_TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           # Kaleem's office (same code, its own folder) beats too, from the moment it is installed.
-          KALEEM_PATH: domains/kaleemperfume.com/public_html/__office
+          KALEEM_PATH: offices/kaleem
         run: |
           end=$(( $(date +%s) + 340*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do

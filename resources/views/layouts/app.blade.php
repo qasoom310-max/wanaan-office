@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{-- Where this office lives: "" on its own address, "/kaleem" under another office's. --}}
+    <meta name="office-base" content="{{ rtrim(request()->getBaseUrl(), '/') }}">
     <title>{{ $title ?? config('office.company.office_name') }}</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -38,7 +40,16 @@
             $changesWaiting = $approver ? \App\Models\WebChange::awaitingCheck()->count() : 0;
         @endphp
         <header class="top">
-            <div class="brand">{{ config('office.company.office_name') }} <small>{{ $me->name }} · {{ $isBoss ? 'Owner' : ($approver ? 'Website approvals' : 'Staff') }}</small></div>
+            @php $otherOffices = $me->isOwner() ? \App\Office\OfficeSwitch::others() : []; @endphp
+            <div class="brand">@if ($otherOffices)<details class="office-switch">
+                    <summary title="Change office">{{ config('office.company.office_name') }} <span aria-hidden="true">▾</span></summary>
+                    <div class="office-switch-menu" role="menu">
+                        <span class="muted small">Change office</span>
+                        @foreach ($otherOffices as $key => $other)
+                            <a role="menuitem" href="{{ route('switch', $key) }}">{{ $other['name'] }} Office</a>
+                        @endforeach
+                    </div>
+                </details>@else{{ config('office.company.office_name') }}@endif <small>{{ $me->name }} · {{ $isBoss ? 'Owner' : ($approver ? 'Website approvals' : 'Staff') }}</small></div>
             <nav class="tabs" aria-label="Pages">
                 @if ($isBoss)
                     <a href="{{ route('desk') }}" @if(request()->routeIs('desk')) aria-current="page" @endif>My desk @if($needsMe)<span class="n">{{ $needsMe }}</span>@endif</a>

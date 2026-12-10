@@ -234,6 +234,10 @@ class Team
         if (($playbook = $office->readPlaybook($agent)) !== null) {
             $tools[] = $playbook;
         }
+        // Managers may read the owner's other offices' monthly reports, to think wider.
+        if ($this->isManager($agent) && ($others = $office->otherOfficesReports()) !== null) {
+            $tools[] = $others;
+        }
 
         // Every agent may open files from its own conversation and ask the owner;
         // managers and IT may also ask IT for improvements.

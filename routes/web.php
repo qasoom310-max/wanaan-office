@@ -7,11 +7,13 @@ use App\Http\Controllers\FactController;
 use App\Http\Controllers\IdeaController;
 use App\Http\Controllers\NameController;
 use App\Http\Controllers\OfficeController;
+use App\Http\Controllers\OfficeSwitchController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SharedReportsController;
 use App\Http\Controllers\StateController;
 use App\Http\Controllers\UpdateController;
 use App\Http\Controllers\UserController;
@@ -25,9 +27,18 @@ Route::get('app.webmanifest', function () {
     $manifest = (array) json_decode((string) file_get_contents(public_path('manifest.webmanifest')), true);
     $manifest['name'] = config('office.company.office_name');
     $manifest['description'] = config('office.company.name')."'s AI team, one desk each";
+    // An office under another's address (/kaleem) installs as its own app.
+    $base = rtrim(request()->getBaseUrl(), '/').'/';
+    $manifest['id'] = $manifest['start_url'] = $manifest['scope'] = $base;
 
     return response()->json($manifest, 200, ['Content-Type' => 'application/manifest+json']);
 })->name('manifest');
+
+// The owner's other offices read this one's monthly reports (with the shared key).
+Route::get('shared/reports', SharedReportsController::class)->middleware('throttle:60,1')->name('shared.reports');
+
+// Arriving from another office with a one-minute pass (see OfficeSwitch).
+Route::get('enter', [OfficeSwitchController::class, 'enter'])->middleware('throttle:20,1')->name('enter');
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthController::class, 'showLogin'])->name('login');
@@ -42,6 +53,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         default => 'office',
     }))->name('home');
     Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('switch/{office}', [OfficeSwitchController::class, 'go'])->middleware('can:owner')->where('office', '[a-z0-9-]+')->name('switch');
     Route::get('password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 

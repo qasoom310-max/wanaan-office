@@ -1,7 +1,7 @@
 name: Set up the Kaleem office (manual)
 
-# One-time setup of Kaleem's office (owner, 2026-12-10), after the deploy has put the code in
-# its folder. Every step can run again safely. THIS REPOSITORY IS PUBLIC: nothing secret is
+# One-time setup of Kaleem's office (owner, 2026-12-10; at office.wanaan-bh.com/kaleem), after
+# the deploy has put the code in ~/offices/kaleem. Every step can run again safely. THIS REPOSITORY IS PUBLIC: nothing secret is
 # printed (keys and passwords move from one app to the other on the server only).
 on:
   workflow_dispatch:
@@ -55,9 +55,9 @@ jobs:
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
             "PHP='$PHP_BIN' W='${{ secrets.DEPLOY_PATH }}' DO_ENV='$DO_ENV' DO_OWNERS='$DO_OWNERS' BUDGET='$BUDGET' DO_SEO='$DO_SEO' DO_PICTURES='$DO_PICTURES' DO_WP='$DO_WP' bash -s" <<'REMOTE'
           set -uo pipefail
-          K="$HOME/domains/kaleemperfume.com/public_html/__office"
+          K="$HOME/offices/kaleem"
           SHOP="$HOME/domains/kaleemperfume.com/public_html"
-          SEO_NAME='AI office (office.kaleemperfume.com)'
+          SEO_NAME='AI office (Kaleem, office.wanaan-bh.com/kaleem)'
           W=$(cd "$W" && pwd) || { echo "Wanaan office folder not found."; exit 1; }
           [ -f "$K/artisan" ] && [ -f "$K/.env" ] || { echo "The Kaleem office is not deployed yet (set KALEEM_ENABLED and run the deploy)."; exit 1; }
           grep -q '^OFFICE_PROFILE=kaleem$' "$K/.env" || { echo "The Kaleem office's .env does not say OFFICE_PROFILE=kaleem."; exit 1; }
@@ -72,6 +72,13 @@ jobs:
 
           if [ "$DO_ENV" = "true" ]; then
             set_env APP_NAME '"Kaleem Office"'
+            # The key all offices share (one-tap switching, reading each other's monthly reports):
+            # made once in Wanaan's office, copied here.
+            if ! grep -qE '^OFFICES_KEY=.{32,}' "$W/.env"; then
+              { grep -v '^OFFICES_KEY=' "$W/.env"; printf 'OFFICES_KEY=%s\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"; } > "$W/.env.new" && chmod 600 "$W/.env.new" && mv "$W/.env.new" "$W/.env"
+              (cd "$W" && $PHP artisan config:cache >/dev/null) && echo "Shared office key made in the Wanaan office."
+            fi
+            set_env OFFICES_KEY "$(grep -E '^OFFICES_KEY=' "$W/.env" | head -1 | cut -d= -f2-)"
             AI=$(grep -E '^ANTHROPIC_API_KEY=.+' "$W/.env" | head -1 | cut -d= -f2-)
             if [ -n "$AI" ]; then
               set_env ANTHROPIC_API_KEY "$AI"
