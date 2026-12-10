@@ -1,0 +1,22 @@
+name: Server look (manual, read-only)
+
+# Lists folder names only, to plan a second office. Prints no file contents or keys.
+on:
+  workflow_dispatch:
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+      - name: Look
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+            "echo HOME=\$HOME; echo '--- domains:'; ls ~/domains 2>/dev/null; echo '--- deploy path:'; echo $DEPLOY_PATH | sed \"s|\$HOME|~|\"; echo '--- kaleem:'; ls -la ~/domains/kaleemperfume.com 2>/dev/null; ls ~/domains/kaleemperfume.com/public_html 2>/dev/null | head -20; echo '--- office root:'; ls -a $DEPLOY_PATH | head -40; echo '--- parent of office:'; ls \$(dirname $DEPLOY_PATH) | head -20; echo '--- quota:'; du -sh ~ 2>/dev/null | tail -1"
