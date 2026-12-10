@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Reads the Wanaan ERP through its read-only office API (/api/office/v1). The ERP
- * itself refuses anything but reading; this client sends GET, plus one narrow
- * write: a Rent Car Fares SEO draft ({@see postFareSeoDraft()}).
+ * itself refuses anything but reading; this client sends GET, plus two narrow
+ * writes: a Rent Car Fares SEO draft ({@see postFareSeoDraft()}) and the Marketing
+ * Manager's own ad-calendar events ({@see writeAdCalendar()}). It never sends DELETE.
  */
 class ErpClient
 {
@@ -107,6 +108,61 @@ class ErpClient
                 422 => 'the ERP did not take the draft: '.(is_string($reason) ? $reason : 'invalid draft'),
                 default => 'the ERP answered with an error ('.$response->status().')',
             });
+        }
+
+        return (array) $response->json();
+    }
+
+    /**
+     * The second write (owner, 2026-12-10): the Marketing Manager adds a selling window
+     * to the ERP's ad calendar (POST, no id) or edits one the office added (PATCH, with
+     * its id). There is no other path and no other method here, and the ERP checks it
+     * all again: only a key switched on for it, never the owner's own events, never a
+     * closure, never a delete.
+     *
+     * A refusal the agent can act on comes back as ['refused' => the ERP's reason]
+     * instead of an exception, as the SEO system's writes do.
+     *
+     * @param  array<string, mixed>  $event
+     * @return array<string, mixed>
+     *
+     * @throws ErpProblem
+     */
+    public function writeAdCalendar(int $workspace, ?int $eventId, array $event): array
+    {
+        if (! in_array($workspace, $this->workspaceIds(), true)) {
+            throw new ErpProblem("company {$workspace} is not one the office may use");
+        }
+        if ($eventId !== null && $eventId < 1) {
+            throw new ErpProblem('that is not an event id');
+        }
+
+        $url = rtrim((string) $this->url(), '/').'/api/office/v1/ads-calendar/events'.($eventId !== null ? '/'.$eventId : '');
+
+        try {
+            $response = Http::withToken((string) $this->key())
+                ->withHeaders(['X-Workspace' => (string) $workspace])
+                ->acceptJson()
+                ->timeout(30)
+                ->send($eventId !== null ? 'PATCH' : 'POST', $url, ['json' => $event]);
+        } catch (ConnectionException) {
+            throw new ErpProblem('the ERP could not be reached, so nothing was changed');
+        }
+
+        if ($response->status() === 401) {
+            throw new ErpProblem('the ERP refused the office key');
+        }
+        if (in_array($response->status(), [402, 403, 404, 405, 409, 422, 429], true) || $response->serverError()) {
+            $reason = $response->json('error');
+
+            return ['refused' => is_string($reason) && $reason !== '' ? $reason : match (true) {
+                $response->status() === 429 => 'too many changes in a short time; wait a minute',
+                $response->serverError() => 'the ERP had an error of its own ('.$response->status().')',
+                default => 'refused ('.$response->status().')',
+            }];
+        }
+        if (! $response->successful()) {
+            throw new ErpProblem('the ERP answered with an error ('.$response->status().')');
         }
 
         return (array) $response->json();

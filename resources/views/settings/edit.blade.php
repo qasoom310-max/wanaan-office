@@ -62,7 +62,7 @@
         @csrf @method('PUT')
         <b>Company data (ERP)</b>
         @if ($erpConnected)
-            <p class="muted" style="margin:0">Connected to <b>{{ $erpUrl }}</b>, companies {{ $erpWorkspaces }}. Read-only: the ERP itself refuses anything but reading. Connect again below to switch to another ERP or key.</p>
+            <p class="muted" style="margin:0">Connected to <b>{{ $erpUrl }}</b>, companies {{ $erpWorkspaces }}. Read-only: the ERP itself refuses anything but reading, except the two things the owner can switch on there (Rent Car Fares SEO drafts, and the Marketing Manager adding selling windows to the ad calendar). Connect again below to switch to another ERP or key.</p>
         @else
             <p class="muted" style="margin:0">Not connected. Agents that need company data stay "Talk only" until it is.</p>
         @endif

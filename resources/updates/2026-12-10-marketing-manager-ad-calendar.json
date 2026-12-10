@@ -1,0 +1,21 @@
+{
+    "area": "agents",
+    "title": "The Marketing Manager reads the ERP ad calendar and can add selling windows",
+    "points": [
+        "He now sees the ERP's ad calendar: the selling windows ahead, the date ads must be live by, and how the same window sold last year.",
+        "He can add a selling window he has good reason for, and change the ones he added. In the ERP they carry an \"Added by AI office\" mark.",
+        "He cannot delete anything, change an event the owner made, add a closure, or change the calendar's rules. For those he asks the owner."
+    ],
+    "details": [
+        "Before: the Marketing Manager planned campaigns from the SEO system only. The ERP's ad calendar, which knows when customers really buy, was closed to him, so his timing was a guess.",
+        "Now: he reads the ad calendar of each company and times his 14-day plans by it. When he learns of a season or event worth advertising into (a school holiday, a concert weekend), he can put it on the calendar himself, with a note saying why.",
+        "It is kept narrow on purpose. Of the ERP he sees the ad calendar and nothing else: no trips, invoices, customers or staff. He adds and edits only his own events; the owner's events, closures, lead days and markets stay with the owner, and nothing can be deleted from the office. The ERP checks every one of these rules itself and records each change he makes in its activity log.",
+        "It works once the owner has switched it on in the ERP for the office's key. Until then he is refused and says so. There is nothing new to look at in the office beyond the ERP tag on his desk, so this entry has no pictures."
+    ],
+    "guide": [
+        "Ask the Marketing Manager: \"What is on the ad calendar for the next two months, and when must the ads be live?\"",
+        "To have him add one: \"Add the spring school holiday to the ad calendar.\" He answers with the dates he saved.",
+        "In the ERP, open Ad calendar and look under Your events: his events carry the \"Added by AI office\" mark. Press Edit or Remove on any of them as usual.",
+        "If he says the ERP refused him, the right is not switched on yet: ask whoever looks after the ERP to allow ad-calendar events for the office's key."
+    ]
+}
