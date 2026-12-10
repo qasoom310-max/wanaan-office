@@ -221,7 +221,7 @@ class SeoTools
         $p = static fn (array $in): ?int => isset($in['project_id']) && is_numeric($in['project_id']) ? (int) $in['project_id'] : null;
         $paid = ' Paid from a monthly research budget (the answer shows what is left); a lookup or website look bought in the last 7 days comes back free. Search the web for opinions; use this for real numbers, and never make numbers up.';
         $place = [
-            'country' => ['type' => 'string', 'enum' => ['BH', 'SA', 'AE', 'KW', 'QA', 'OM'], 'description' => 'Country of the searchers. Default BH.'],
+            'country' => ['type' => 'string', 'enum' => ['BH', 'SA', 'AE', 'KW', 'QA', 'OM', 'GB', 'US', 'IN', 'EG', 'JO'], 'description' => 'Country of the searchers: the six Gulf countries, or GB (United Kingdom), US, IN (India), EG (Egypt), JO (Jordan). Default BH.'],
             'language' => ['type' => 'string', 'enum' => ['en', 'ar'], 'description' => 'Default: ar for Arabic words, else en.'],
         ];
 
