@@ -161,6 +161,7 @@ class ConnectionsTest extends TestCase
         $this->assertStringContainsString('Your playbook', $text);
         $this->assertStringContainsString('only by Tap payment link', $text);
         $this->assertStringContainsString('Mohmd', $text, 'He knows who publishes.');
+        $this->assertStringContainsString('## Being the answer', $text, 'The answer, AI and booking rules are read every time.');
         $this->assertStringNotContainsString('## C. The 90-day plan', $text, 'The long strategy is read on demand, not sent every time.');
         Setting::write(SeoClient::URL, 'https://seo.test');
         Setting::write(SeoClient::KEY, 'seo_office_test');
@@ -168,7 +169,9 @@ class ConnectionsTest extends TestCase
         foreach (['office_read_playbook', 'seo_google', 'seo_searches', 'seo_rankings', 'seo_ai_answers'] as $tool) {
             $this->assertContains($tool, $names, $tool);
         }
-        $this->assertStringContainsString('## C. The 90-day plan', (collect(app(Team::class)->toolsFor('mkt'))->keyBy('name')['office_read_playbook']->run)([]));
+        $full = (collect(app(Team::class)->toolsFor('mkt'))->keyBy('name')['office_read_playbook']->run)([]);
+        $this->assertStringContainsString('## C. The 90-day plan', $full);
+        $this->assertStringContainsString('## G. Being the answer', $full);
         $this->assertStringNotContainsString('Your playbook', app(Instructions::class)->agent('txt', Message::EVERYONE));
     }
 
