@@ -735,8 +735,8 @@ class WebsiteWorkTest extends TestCase
     {
         Mail::fake();
         $this->connectSeo();
-        // One turn reads 3 million tokens: about $12, over the $10 a request may cost.
-        $this->model->inputTokens = 3_000_000;
+        // One turn reads 6 million tokens: about $12 on the IT Manager's Sonnet, over the $10 a request may cost.
+        $this->model->inputTokens = 6_000_000;
         $this->model->useTools = [['wp_set_seo', ['id' => 10, 'title' => 'Airport Transfer in Bahrain | Wanaan']]];
         $this->model->answer = 'One title done, more to go.';
 

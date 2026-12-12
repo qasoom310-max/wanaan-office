@@ -93,7 +93,7 @@ class ColleagueTool
                 function (string $label) use ($run): void {
                     $run->moveTo($label, min($run->step_number + 1, 250), max($run->step_total, $run->step_number + 2));
                 },
-                array_filter(['web_search' => $this->team->searchesWeb($colleague) ?: null, 'effort' => $budget === Spending::NORMAL ? null : 'low', 'max_rounds' => 6]),
+                array_filter(['web_search' => $this->team->searchesWeb($colleague) ?: null, 'effort' => $budget === Spending::NORMAL ? null : 'low', 'max_rounds' => 6, 'model' => $this->team->modelFor($colleague)]),
             );
         } catch (AgentProblem $problem) {
             $run->update(['status' => AgentRun::FAILED, 'error' => $problem->getMessage(), 'finished_at' => now()]);
@@ -110,6 +110,7 @@ class ColleagueTool
             'input_tokens' => $reply['input_tokens'], 'output_tokens' => $reply['output_tokens'],
             'cache_write_tokens' => $reply['cache_write_tokens'] ?? 0, 'cache_read_tokens' => $reply['cache_read_tokens'] ?? 0,
             'web_searches' => $reply['web_searches'] ?? 0,
+            'model' => $reply['model'] ?? $this->team->modelFor($colleague),
         ]);
 
         // Shown in the same chat, so the owner sees the team talking and can argue.

@@ -218,14 +218,9 @@ class ConnectionsTest extends TestCase
         $this->assertTrue($this->model->lastLimits['web_search'] ?? false);
         $this->assertStringContainsString('You can search the web', $this->model->lastInstructions);
 
+        $before = app(Spending::class)->agentThisMonth('pln');
         AgentRun::create(['agent' => 'pln', 'channel' => 'secretary', 'status' => AgentRun::DONE, 'web_searches' => 100]);
-        $this->assertEqualsWithDelta(1.0, app(Spending::class)->agentThisMonth('pln') - $this->fakeTokenCost(), 0.0001);
-    }
-
-    private function fakeTokenCost(): float
-    {
-        // The fake answer itself used 120 tokens in and 8 out.
-        return app(Spending::class)->costOf(120, 8);
+        $this->assertEqualsWithDelta(1.0, app(Spending::class)->agentThisMonth('pln') - $before, 0.0001);
     }
 
     public function test_the_secretary_reads_the_office_but_never_a_private_chat(): void

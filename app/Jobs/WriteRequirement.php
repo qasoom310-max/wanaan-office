@@ -63,7 +63,7 @@ class WriteRequirement implements ShouldQueue
                 function (string $label) use ($run): void {
                     $run->moveTo($label, min($run->step_number + 1, 250), max($run->step_total, $run->step_number + 2));
                 },
-                $budget === Spending::NORMAL ? [] : ['effort' => 'low', 'max_rounds' => 4],
+                ['model' => $team->modelFor('it'), ...($budget === Spending::NORMAL ? [] : ['effort' => 'low', 'max_rounds' => 4])],
             );
         } catch (AgentProblem $problem) {
             $run->update(['status' => AgentRun::FAILED, 'error' => $problem->getMessage(), 'finished_at' => now()]);
@@ -81,6 +81,7 @@ class WriteRequirement implements ShouldQueue
             'status' => AgentRun::DONE, 'step' => null, 'finished_at' => now(),
             'input_tokens' => $reply['input_tokens'], 'output_tokens' => $reply['output_tokens'],
             'cache_write_tokens' => $reply['cache_write_tokens'] ?? 0, 'cache_read_tokens' => $reply['cache_read_tokens'] ?? 0,
+            'web_searches' => $reply['web_searches'] ?? 0, 'model' => $reply['model'] ?? $team->modelFor('it'),
         ]);
         $idea->update(['requirement' => $reply['text'], 'status' => 'ready', 'note' => null]);
     }

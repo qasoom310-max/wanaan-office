@@ -42,8 +42,14 @@ class Team
     /** The Setting holding the owner's on/off switches: {"txt": true, ...}. */
     public const SWITCHES = 'agent_switches';
 
+    /** The owner's model choice per agent, where it differs from the agent's own setting. */
+    public const MODELS = 'agent_models';
+
     /** @var array<string, bool>|null */
     private ?array $switches = null;
+
+    /** @var array<string, string>|null */
+    private ?array $models = null;
 
     /**
      * Paused: the agent keeps its name and history but takes no part in meetings, is not
@@ -63,6 +69,37 @@ class Team
         $this->isPaused($agent);
         $this->switches[$agent] = $on;
         Setting::write(self::SWITCHES, (string) json_encode($this->switches));
+    }
+
+    /**
+     * The AI model this agent thinks with: the owner's choice in Settings, else the
+     * agent's own setting, else the office's. An agent that searches the web never gets
+     * a model that cannot (it falls back to its own setting).
+     */
+    public function modelFor(string $agent): string
+    {
+        $models = (array) config('office.prices');
+        $this->models ??= (array) (json_decode((string) Setting::read(self::MODELS), true) ?: []);
+        $web = $this->searchesWeb($agent);
+        foreach ([$this->models[$agent] ?? null, $this->get($agent)['model'] ?? null] as $model) {
+            if (is_string($model) && isset($models[$model]) && (! $web || ($models[$model]['web'] ?? false))) {
+                return $model;
+            }
+        }
+
+        return (string) config('office.model');
+    }
+
+    /** The owner's model choice for one agent (null = back to the agent's own setting). */
+    public function chooseModel(string $agent, ?string $model): void
+    {
+        $this->models ??= (array) (json_decode((string) Setting::read(self::MODELS), true) ?: []);
+        if ($model === null || $model === ($this->get($agent)['model'] ?? config('office.model'))) {
+            unset($this->models[$agent]);
+        } else {
+            $this->models[$agent] = $model;
+        }
+        Setting::write(self::MODELS, (string) json_encode($this->models));
     }
 
     /**

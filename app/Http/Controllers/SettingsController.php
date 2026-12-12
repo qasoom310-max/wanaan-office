@@ -102,15 +102,22 @@ class SettingsController extends Controller
     }
 
     /**
-     * Which agents are at work. A paused agent keeps its name, chats and reports; it just
-     * takes no part until switched on again. The Secretary, the front desk, stays on.
+     * Which agents are at work, and the AI model each thinks with. A paused agent keeps its
+     * name, chats and reports; it just takes no part until switched on again. The
+     * Secretary, the front desk, stays on.
      */
     public function agents(Request $request, Team $team): RedirectResponse
     {
-        $data = $request->validate(['on' => ['nullable', 'array'], 'on.*' => ['string', Rule::in(array_keys($team->all()))]]);
+        $data = $request->validate([
+            'on' => ['nullable', 'array'], 'on.*' => ['string', Rule::in(array_keys($team->all()))],
+            'model' => ['nullable', 'array'], 'model.*' => ['string', Rule::in(array_keys((array) config('office.prices')))],
+        ]);
         $on = $data['on'] ?? [];
         foreach (array_keys($team->all()) as $agent) {
             $team->switchAgent($agent, in_array($agent, $on, true) || $agent === 'sec');
+            if (isset($data['model'][$agent])) {
+                $team->chooseModel($agent, $data['model'][$agent]);
+            }
         }
 
         return back()->with('status', 'Saved. '.count($team->active()).' agents at work.');

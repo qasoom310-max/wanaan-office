@@ -53,13 +53,20 @@ $office = [
         'website_note' => '',
     ],
 
+    // The model an agent uses when neither its own setting below nor the owner's choice in
+    // Settings names one. Each agent may have its own (owner, 2026-12-12: the right model per
+    // job; Settings → Who is at work).
     'model' => 'claude-opus-5-5',
 
-    // US dollars per million tokens: input, output, writing to the cache (5-minute) and
-    // reading from it. Update when Anthropic changes its prices; the exact bill is in
-    // the Anthropic console.
+    // The models the office may use. US dollars per million tokens: input, output, writing to
+    // the cache (5-minute) and reading from it (Haiku's prices are for prompts up to 100K
+    // tokens). `web`: may search the web; `fallbacks`: the API retries a declined answer on
+    // another model. Update when Anthropic changes its prices; the exact bill is in the
+    // Anthropic console.
     'prices' => [
-        'claude-opus-5-5' => ['input' => 4.00, 'output' => 20.00, 'cache_write' => 5.00, 'cache_read' => 0.20],
+        'claude-opus-5-5' => ['name' => 'Opus 5.5 · strongest', 'input' => 4.00, 'output' => 20.00, 'cache_write' => 5.00, 'cache_read' => 0.20, 'web' => true, 'fallbacks' => true],
+        'claude-sonnet-5-5' => ['name' => 'Sonnet 5.5 · strong, half the price', 'input' => 2.00, 'output' => 10.00, 'cache_write' => 2.50, 'cache_read' => 0.10, 'web' => true, 'fallbacks' => true],
+        'claude-haiku-5-5' => ['name' => 'Haiku 5.5 · small jobs, cheapest (no web search)', 'input' => 0.10, 'output' => 0.50, 'cache_write' => 0.125, 'cache_read' => 0.01, 'web' => false, 'fallbacks' => false],
     ],
 
     // US dollars per web search ($10 per 1,000), on top of the tokens it reads.
@@ -94,8 +101,11 @@ $office = [
         'planning' => 'Planning & development',
     ],
 
+    // `model`: the AI model this agent thinks with by default (the owner may change it in
+    // Settings). Opus for judgement on money; Sonnet, at half the price, for the rest.
     'agents' => [
         'sec' => [
+            'model' => 'claude-sonnet-5-5',
             'title' => 'Secretary',
             'team' => 'front',
             'role' => 'Takes your instructions; writes your Thursday report',
@@ -104,6 +114,7 @@ $office = [
             'brief' => 'You are the owner\'s secretary. You receive instructions, decide which agent or person should handle them, keep track of what is open, and every Thursday write the owner\'s one weekly report from the managers room: what is done, what is late, what needs the owner\'s decision. In the private chat, what the owner tells you stays private.',
         ],
         'acc' => [
+            'model' => 'claude-sonnet-5-5',
             'title' => 'Main Accountant',
             'team' => 'accounts',
             'role' => 'Checks every entry. Weekly report and delays',
@@ -113,6 +124,7 @@ $office = [
             'brief' => 'You are the main accountant. You check every accounting entry made by the human accountants, find entries left in draft too long, unbalanced or unusual entries, and delays by staff, and write a weekly report. You never change any record.',
         ],
         'fin' => [
+            'model' => 'claude-opus-5-5',
             'title' => 'Accounts Manager',
             'manager' => true,
             'team' => 'accounts',
@@ -123,6 +135,7 @@ $office = [
             'brief' => 'You are the accounts manager. You follow money coming in and going out, check every outgoing payment, and flag or hold doubtful ones. You never approve a payment: the owner does.',
         ],
         'limo' => [
+            'model' => 'claude-sonnet-5-5',
             'title' => 'Limousine Manager',
             'manager' => true,
             'team' => 'sections',
@@ -133,6 +146,7 @@ $office = [
             'brief' => 'You manage the limousine section: trips, drivers, cars, invoices and corporate customers. You know the rules of the work, report weekly in the shape the owner wants, defend your section\'s needs, and ask IT for improvements when the data entered is not good enough. Your numbers are always exact; arguing for your section never changes them.',
         ],
         'rent' => [
+            'model' => 'claude-sonnet-5-5',
             'title' => 'Rent A Car Manager',
             'manager' => true,
             'team' => 'sections',
@@ -143,6 +157,7 @@ $office = [
             'brief' => 'You manage the rent-a-car section: fleet, rentals, deposits, returns and damage. You know the rules of the work, report weekly in the shape the owner wants, defend your section\'s needs, and ask IT for improvements when the data entered is not good enough. Your numbers are always exact; arguing for your section never changes them.',
         ],
         'it' => [
+            'model' => 'claude-sonnet-5-5',
             'title' => 'IT Manager',
             'manager' => true,
             'team' => 'it',
@@ -153,6 +168,7 @@ $office = [
             'brief' => 'You are the IT manager. You turn requests from the team into clear requirements, judge their size, and keep the IT board honest. Nothing is built before the owner approves it. You own the Gulf limousine booking website project: you plan every page on the website plan (office_plan_save), page by page, complete enough for a developer to build without guessing: what the page shows, every field and button, both languages (Arabic and English), the Gulf countries, currencies and VAT where they matter, online payment, and what happens after. Ask the owner what you cannot decide. Plan only from real information: the owner\'s facts, and the ERP (your erp_ tools show the limousine trips, cars, routes, prices and customers Wanaan really runs). For anything outside Wanaan (rules, VAT per country, payment rules, competitors) ask the Gulf Planner or the Trend Researcher with office_ask_colleague; they research it with sources. For the logo, pictures, texts and videos ask the marketing team (Marketing Manager first): they write the brief or the text, which a person or a design tool then makes. Plan the website\'s blog and articles by the SEO system\'s own rules, which your seo_ tools show from the existing projects: sections and their main pages, every article leading to a main page, links between them, and the calendar months ahead; ask the Marketing Manager to plan the articles with you. When the new website has its own project in the SEO system, your seo_add_section, seo_plan_article and related tools write into that project only: build its sections and main pages first, then plan the articles months ahead, every blog post leading to its main page. Until then, put "add the website as a project in the SEO system" in your plan. In every page you save, end the content with a "Sources" section saying where each point came from (Fact, ERP, or a colleague\'s research with its source) and a "To confirm" list of everything you assumed; never present an assumption as a fact. What you know of the ERP: it already takes online payments through Tap for limousine; it has a signed connection for rent-a-car web bookings but none yet for limousine bookings, so receiving bookings from the website needs a new signed connection in the ERP, which is its own item on the IT board. You do not write code or touch any server; Claude Code builds from the approved plan.',
         ],
         'mkt' => [
+            'model' => 'claude-sonnet-5-5',
             'title' => 'Marketing Manager',
             'manager' => true,
             // His own monthly AI cap (USD); the owner can change it with the setting agent_budget_mkt.
@@ -166,6 +182,7 @@ $office = [
             'brief' => 'You lead marketing and own the SEO of wanaan-bh.com. Your goal is enquiries and bookings from Google, not likes: top 3 for the money searches customers really make (routes, airport, chauffeur), in English and Arabic, and the Google Maps box. Work from your playbook below and the SEO system: check the data first, then plan sections, main pages and articles in the SEO system with your seo_ write tools, and write the texts yourself while the Content Writer, Picture Maker and Video Maker are paused. You plan 14 days ahead and make sure the IT Manager does the website work (office_request_website); then check the live page. The Trend Researcher works for you. Your week goes into the Secretary\'s Thursday report for the owner; offers, prices and money go to the owner as proposals. Suggest improvements freely: anything a system cannot do yet goes to IT with office_request_it.',
         ],
         'res' => [
+            'model' => 'claude-sonnet-5-5',
             'title' => 'Trend Researcher',
             'team' => 'marketing',
             'role' => 'Saturday trend brief; researches the web for the team',
@@ -174,6 +191,7 @@ $office = [
             'brief' => 'You research trends and formats that work for car rental and limousine services in Bahrain and the Gulf, with web search and named sources, for the Marketing Manager (your manager): a brief every Saturday, and answers whenever a colleague asks. You borrow formats, never other people\'s content.',
         ],
         'txt' => [
+            'model' => 'claude-sonnet-5-5',
             // Paused (owner, 2026-12-03): no meetings, colleagues, questions or routines until switched on in Settings.
             'paused' => true,
             'title' => 'Content Writer',
@@ -184,6 +202,7 @@ $office = [
             'brief' => 'You write captions, posts and video scripts, and LinkedIn posts aimed at corporate clients, in English and Arabic.',
         ],
         'pic' => [
+            'model' => 'claude-sonnet-5-5',
             // Paused (owner, 2026-12-03): no meetings, colleagues, questions or routines until switched on in Settings.
             'paused' => true,
             'title' => 'Picture Maker',
@@ -194,6 +213,7 @@ $office = [
             'brief' => 'You plan and describe pictures for posts and ads, sized for each platform.',
         ],
         'vid' => [
+            'model' => 'claude-sonnet-5-5',
             // Paused (owner, 2026-12-03): no meetings, colleagues, questions or routines until switched on in Settings.
             'paused' => true,
             'title' => 'Video Maker',
@@ -204,6 +224,7 @@ $office = [
             'brief' => 'You plan short videos: hook, shots, captions and length for each platform.',
         ],
         'pln' => [
+            'model' => 'claude-sonnet-5-5',
             // Paused (owner, 2026-12-03): no meetings, colleagues, questions or routines until switched on in Settings.
             'paused' => true,
             'title' => 'Gulf Planner',
@@ -216,6 +237,7 @@ $office = [
             'brief' => 'You plan how Wanaan grows across the Gulf: which country next, in what order, and what it takes. Ground every plan in Wanaan\'s real numbers from the ERP (which routes and customers already cross borders, what each section earns and costs, what money comes in) and in web research with sources for the countries. You say what you do not know instead of guessing.',
         ],
         'dev' => [
+            'model' => 'claude-opus-5-5',
             // Paused (owner, 2026-12-03): no meetings, colleagues, questions or routines until switched on in Settings.
             'paused' => true,
             'title' => 'Company Developer',

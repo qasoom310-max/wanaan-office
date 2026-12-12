@@ -24,8 +24,8 @@ class ClaudeAgentModel implements AgentModel
     /** Tool rounds before the agent must answer with what it has. */
     private const MAX_ROUNDS = 12;
 
-    /** Characters of one tool result passed back, so one answer cannot overflow. */
-    private const MAX_RESULT = 260000;
+    /** Characters of one tool result passed back. Every later step re-reads it, so a long one costs many times over (owner, 2026-12-12: 260,000 → 60,000). */
+    private const MAX_RESULT = 60000;
 
     public function __construct(private ?string $apiKey) {}
 
@@ -37,6 +37,8 @@ class ClaudeAgentModel implements AgentModel
     public function reply(string $instructions, array $messages, array $tools, Closure $onStep, array $limits = []): array
     {
         $effort = $limits['effort'] ?? 'medium';
+        $model = (string) ($limits['model'] ?? config('office.model'));
+        $abilities = (array) (config('office.prices')[$model] ?? []);
         $maxRounds = min($limits['max_rounds'] ?? self::MAX_ROUNDS, self::MAX_ROUNDS);
         /** @var array<string, AgentTool> $byName */
         $byName = [];
@@ -44,7 +46,7 @@ class ClaudeAgentModel implements AgentModel
             $byName[$tool->name] = $tool;
         }
         $definitions = array_map(fn (AgentTool $tool): array => $tool->definition(), $tools);
-        if ($limits['web_search'] ?? false) {
+        if (($limits['web_search'] ?? false) && ($abilities['web'] ?? false)) {
             // Searched on Anthropic's side; results come back inside the answer.
             $definitions[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => (int) config('office.web_searches_per_answer')];
         }
@@ -57,7 +59,7 @@ class ClaudeAgentModel implements AgentModel
 
         for ($round = 0; $round <= $maxRounds; $round++) {
             // On the last round no tools are offered, so the agent must answer with what it has.
-            $response = $this->send($instructions, $messages, $round < $maxRounds ? $definitions : [], $effort);
+            $response = $this->send($instructions, $messages, $round < $maxRounds ? $definitions : [], $effort, $model, (bool) ($abilities['fallbacks'] ?? false));
             $inputTokens += (int) $response->usage->inputTokens;
             $outputTokens += (int) $response->usage->outputTokens;
             $cacheWrite += (int) ($response->usage->cacheCreationInputTokens ?? 0);
@@ -99,6 +101,7 @@ class ClaudeAgentModel implements AgentModel
                     'cache_write_tokens' => $cacheWrite,
                     'cache_read_tokens' => $cacheRead,
                     'web_searches' => $searches,
+                    'model' => $model,
                 ];
             }
 
@@ -140,7 +143,7 @@ class ClaudeAgentModel implements AgentModel
             // A turn with its own budget (a website request): once it is spent, one last
             // round without tools, so the agent says what it did and what is left.
             if (isset($limits['max_cost']) && $round + 1 < $maxRounds
-                && app(Spending::class)->costOf($inputTokens, $outputTokens, $cacheWrite, $cacheRead, $searches) >= (float) $limits['max_cost']) {
+                && app(Spending::class)->costOf($inputTokens, $outputTokens, $cacheWrite, $cacheRead, $searches, $model) >= (float) $limits['max_cost']) {
                 $maxRounds = $round + 1;
                 $results[] = ['type' => 'text', 'text' => 'The budget for this request is used up. Stop now: in a few lines, say what you changed and what is left to do. Mohmd takes it over.'];
             }
@@ -157,11 +160,11 @@ class ClaudeAgentModel implements AgentModel
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array<string, mixed>>  $tools
      */
-    private function send(string $instructions, array $messages, array $tools, string $effort): mixed
+    private function send(string $instructions, array $messages, array $tools, string $effort, string $model, bool $fallbacks): mixed
     {
         try {
             return (new Client(apiKey: $this->apiKey))->beta->messages->create(
-                model: config('office.model'),
+                model: $model,
                 maxTokens: self::MAX_TOKENS,
                 // The office rules and facts are the same for every agent: cached once.
                 system: [['type' => 'text', 'text' => $instructions, 'cacheControl' => ['type' => 'ephemeral']]],
@@ -170,9 +173,10 @@ class ClaudeAgentModel implements AgentModel
                 outputConfig: ['effort' => $effort],
                 // Each lookup round re-reads everything before it: cache up to the newest block.
                 cacheControl: ['type' => 'ephemeral'],
-                // If a safety filter declines, the API retries on another model by itself.
-                fallbacks: 'default',
-                betas: ['server-side-fallback-2026-07-01'],
+                // If a safety filter declines, the API retries on another model by itself
+                // (not every model offers it: Haiku does not).
+                fallbacks: $fallbacks ? 'default' : null,
+                betas: $fallbacks ? ['server-side-fallback-2026-07-01'] : null,
             );
         } catch (AuthenticationException) {
             throw new AgentProblem('the AI key was rejected. The owner can enter a valid one in Settings');

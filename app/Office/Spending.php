@@ -27,11 +27,12 @@ class Spending
     /** No more spending for this agent until the owner raises the budget. */
     public const STOPPED = 'stopped';
 
-    private const SUMS = 'coalesce(sum(input_tokens), 0) as input, coalesce(sum(output_tokens), 0) as output, coalesce(sum(cache_write_tokens), 0) as cache_write, coalesce(sum(cache_read_tokens), 0) as cache_read, coalesce(sum(web_searches), 0) as searches';
+    /** Each run carries its own cost, priced with the model it used (AgentRun::booted). */
+    private const SUMS = 'coalesce(sum(cost_usd), 0) as cost';
 
-    public function costOf(int $inputTokens, int $outputTokens, int $cacheWriteTokens = 0, int $cacheReadTokens = 0, int $webSearches = 0): float
+    public function costOf(int $inputTokens, int $outputTokens, int $cacheWriteTokens = 0, int $cacheReadTokens = 0, int $webSearches = 0, ?string $model = null): float
     {
-        $price = config('office.prices')[config('office.model')] ?? [];
+        $price = config('office.prices')[$model ?? config('office.model')] ?? config('office.prices')[config('office.model')] ?? [];
 
         return ($inputTokens * ($price['input'] ?? 0)
             + $outputTokens * ($price['output'] ?? 0)
@@ -42,7 +43,7 @@ class Spending
 
     private function costOfRow(object $row): float
     {
-        return $this->costOf((int) $row->input, (int) $row->output, (int) $row->cache_write, (int) $row->cache_read, (int) $row->searches);
+        return (float) $row->cost;
     }
 
     public function since(Carbon $from, ?string $agent = null): float

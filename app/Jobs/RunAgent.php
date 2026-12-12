@@ -94,6 +94,7 @@ class RunAgent implements ShouldQueue
                 Spending::RESERVE => ['effort' => 'low', 'max_rounds' => 3],
                 default => [],
             };
+            $limits['model'] = $team->modelFor($run->agent);
             if ($team->searchesWeb($run->agent) && Channels::fareSeoCar($run->channel) === null) {
                 $limits['web_search'] = true;
             }
@@ -131,6 +132,7 @@ class RunAgent implements ShouldQueue
                 'cache_write_tokens' => $reply['cache_write_tokens'] ?? 0,
                 'cache_read_tokens' => $reply['cache_read_tokens'] ?? 0,
                 'web_searches' => $reply['web_searches'] ?? 0,
+                'model' => $reply['model'] ?? $limits['model'],
             ]);
 
             // In a meeting, an agent with nothing to add only marks the message read.

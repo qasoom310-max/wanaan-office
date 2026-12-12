@@ -14,17 +14,27 @@
         @csrf @method('PUT')
         <b>Who is at work</b>
         <p class="muted" style="margin:0">Untick an agent to pause it: it keeps its name and chats, but takes no part in meetings, routines or questions, and costs nothing. Tick it again when its time comes.</p>
+        <p class="muted" style="margin:0">Each agent also has its own AI model. Opus is the strongest and the dearest; Sonnet does most work as well at half the price; Haiku is for small jobs at a fraction (it cannot search the web, so agents who do keep Sonnet or Opus).</p>
         <div class="switches">
             @foreach ($team->byTeam() as $teamKey => $agents)
                 @foreach ($agents as $switchAgent)
-                    <label class="switch-row">
-                        <input type="checkbox" name="on[]" value="{{ $switchAgent }}" @checked(! $team->isPaused($switchAgent)) @disabled($switchAgent === 'sec')>
-                        <span><b>{{ $team->label($switchAgent) }}</b>@if ($team->isManager($switchAgent)) <span class="muted">· manager</span>@endif</span>
-                    </label>
+                    <div class="switch-row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
+                        <label style="display:flex;gap:8px;align-items:center">
+                            <input type="checkbox" name="on[]" value="{{ $switchAgent }}" @checked(! $team->isPaused($switchAgent)) @disabled($switchAgent === 'sec')>
+                            <span><b>{{ $team->label($switchAgent) }}</b>@if ($team->isManager($switchAgent)) <span class="muted">· manager</span>@endif</span>
+                        </label>
+                        <select class="field" name="model[{{ $switchAgent }}]" aria-label="AI model of {{ $team->label($switchAgent) }}" style="width:auto">
+                            @foreach (config('office.prices') as $modelId => $modelInfo)
+                                @if (($modelInfo['web'] ?? false) || ! $team->searchesWeb($switchAgent))
+                                    <option value="{{ $modelId }}" @selected($team->modelFor($switchAgent) === $modelId)>{{ $modelInfo['name'] ?? $modelId }}</option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </div>
                 @endforeach
             @endforeach
         </div>
-        <button class="btn" type="submit">Save who is at work</button>
+        <button class="btn" type="submit">Save who is at work and their models</button>
     </form>
 
     <form class="panel" id="budget" method="POST" action="{{ route('settings.budget') }}" style="max-width:560px">

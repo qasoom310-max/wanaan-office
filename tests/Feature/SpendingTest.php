@@ -85,7 +85,7 @@ class SpendingTest extends TestCase
 
         $this->assertSame(1, $this->model->calls);
         $this->assertStringContainsString('Speak less', $this->model->lastInstructions);
-        $this->assertSame(['effort' => 'low', 'max_rounds' => 6], $this->model->lastLimits);
+        $this->assertSame(['effort' => 'low', 'max_rounds' => 6, 'model' => 'claude-sonnet-5-5'], $this->model->lastLimits);
     }
 
     public function test_over_the_budget_an_employee_stops_and_a_manager_answers_from_the_reserve(): void
@@ -103,7 +103,7 @@ class SpendingTest extends TestCase
         $this->actingAs($owner)->postJson(route('office.chat'), ['channel' => 'direct:fin', 'body' => 'Is the supplier payment safe?'])->assertOk();
         $this->assertSame(1, $this->model->calls);
         $this->assertStringContainsString('small reserve', $this->model->lastInstructions);
-        $this->assertSame(['effort' => 'low', 'max_rounds' => 3], $this->model->lastLimits);
+        $this->assertSame(['effort' => 'low', 'max_rounds' => 3, 'model' => 'claude-opus-5-5'], $this->model->lastLimits);
     }
 
     public function test_a_meeting_over_budget_gets_one_notice_and_everyone_still_reads(): void

@@ -1,0 +1,19 @@
+{
+    "area": "settings",
+    "title": "Each agent thinks with the right model, and the bill gets smaller",
+    "points": [
+        "Agents no longer all use the dearest AI model. The Accounts Manager keeps Opus, the strongest; everyone else now uses Sonnet, which does most work as well at half the price.",
+        "You can change any agent's model in Settings, next to its on/off switch.",
+        "Spending is now worked out per run with the model it really used, so the budget figures stay right."
+    ],
+    "details": [
+        "Until now every agent, for every small job, used Opus 5.5, the strongest and dearest model. At that pace the office would have spent about $230 this month, over its $100 budget.",
+        "Now each agent has its own model. Opus stays where judgement on money matters (the Accounts Manager). The Secretary, the section managers, marketing, IT and the Trend Researcher use Sonnet 5.5, which costs half as much. Haiku 5.5, the cheapest, can be picked for agents with small jobs; it cannot search the web, so agents who search keep Sonnet or Opus.",
+        "Also cheaper: a single lookup result an agent reads is now at most 60,000 characters (it was 260,000). The agent re-reads it at every later step, so very long results cost many times over; when a result is cut, the agent is told to ask for less."
+    ],
+    "guide": [
+        "Open Settings.",
+        "Under \"Who is at work\", pick a model next to an agent: Opus (strongest), Sonnet (half the price) or Haiku (small jobs).",
+        "Press \"Save who is at work and their models\"."
+    ]
+}
