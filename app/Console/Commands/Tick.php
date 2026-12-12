@@ -7,11 +7,14 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Office\Erp\FareSeo;
 use App\Office\Routines;
+use App\Office\Scorecard\ScorecardMaker;
 use App\Office\Website\WebsiteWork;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * The office's catch-up beat, for when the server has no cron: every step works by
@@ -60,8 +63,25 @@ class Tick extends Command
         $ran = app(Routines::class)->runDue();
         $this->line('Routines run: '.($ran === [] ? 'none' : implode(', ', $ran)));
         $this->monthlyReports();
+        $this->scorecard();
 
         return self::SUCCESS;
+    }
+
+    /** Once a day from 05:00 Bahrain: the morning numbers from the ERP (code, no AI). */
+    private function scorecard(): void
+    {
+        $local = now(Routines::TZ);
+        if ($local->hour < 5 || Setting::read('scorecard_day') === $local->toDateString()) {
+            return;
+        }
+        Setting::write('scorecard_day', $local->toDateString());
+        try {
+            $card = app(ScorecardMaker::class)->make();
+            $this->line('Scorecard: '.($card === null ? 'ERP not connected' : 'made'));
+        } catch (Throwable $e) {
+            Log::error('Scorecard failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /** From the 1st (08:00 Bahrain), once a month: every manager's report on last month. */

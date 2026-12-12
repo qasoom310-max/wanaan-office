@@ -1,0 +1,21 @@
+{
+    "area": "reports",
+    "title": "My desk shows today's real numbers, read from the ERP every morning",
+    "points": [
+        "A new \"Today's numbers\" box on My desk: limousine sales and cash, rent-a-car sales, cash and idle cars, and Abdullah's website chats and bookings for this month.",
+        "The numbers are read from the ERP by the office itself at 5 every morning, not typed by an agent, so nobody can make progress up.",
+        "A weekly routine that fails (for example when the AI service is busy) is now tried again, up to three times, instead of being lost for a week."
+    ],
+    "details": [
+        "Every morning from 5 (Bahrain time) the office reads the ERP for every connected company and keeps one scorecard for the day. No AI is used for this, so it costs nothing.",
+        "Limousine: the value of this month's trips up to today (cancelled trips left out), the value of everything booked for this month including coming trips, the number of trips, and the money received on limousine receipts.",
+        "Rent a car: the value of this month's rental days up to today (a monthly rental that started last month counts only its December days), the money received on rent-a-car receipts, and how many of our own cars are standing idle today.",
+        "Website chat (Abdullah): chats, booking requests and paid bookings this month. The ERP keeps only counts per day, never names, phone numbers or chat text. Counting started on 12 December, so December's chat numbers are short of the real month.",
+        "If a part of the ERP could not be read, the box says so instead of showing a wrong number.",
+        "This is the first step of the plan where managers chase a goal by themselves: their goals will follow these numbers."
+    ],
+    "guide": [
+        "Open My desk.",
+        "Look at \"Today's numbers\" on the right. Hold the mouse over a line to see exactly what it counts."
+    ]
+}

@@ -26,6 +26,9 @@ use Throwable;
  */
 class Routines
 {
+    /** How often a routine whose turn failed is tried in all, a beat apart. */
+    private const TRIES = 3;
+
     public const TZ = 'Asia/Bahrain';
 
     /** The latest owner report: {"date": "2026-12-10", "message_id": 123, "emailed": true}. */
@@ -49,14 +52,22 @@ class Routines
             if ($due === null || $due->toDateString() < (string) config('office.routines_from', '2000-01-01') || Setting::read('routine:'.$key) === $due->toDateString()) {
                 continue;
             }
-            // Marked first: a routine that fails is not retried every ten minutes.
+            // Marked first, so a beat that dies half-way does not start it twice.
+            $before = Setting::read('routine:'.$key);
             Setting::write('routine:'.$key, $due->toDateString());
             if ($this->team->isPaused($routine['agent']) || $local->diffInDays($due, true) > (int) config('office.routines_late_days', 2)) {
                 continue;
             }
 
-            $message = $this->start($key, $routine, $local);
+            [$message, $failed] = $this->start($key, $routine, $local);
             $ran[] = $key;
+            // A routine whose turn failed (the AI service down, a timeout) is tried again on
+            // the next beats, at most three times in all, instead of being lost for a week.
+            $tries = 'routine_tries:'.$key.':'.$due->toDateString();
+            if ($failed && (int) Setting::read($tries) < self::TRIES - 1) {
+                Setting::write($tries, (string) ((int) Setting::read($tries) + 1));
+                Setting::write('routine:'.$key, $before);
+            }
             if ($routine['report'] ?? false) {
                 $this->keepReport($message, $due);
             }
@@ -83,8 +94,9 @@ class Routines
 
     /**
      * @param  array{agent: string, title: string, ask: string, report?: bool}  $routine
+     * @return array{0: Message, 1: bool} the routine's message, and whether its turn failed
      */
-    private function start(string $key, array $routine, Carbon $local): Message
+    private function start(string $key, array $routine, Carbon $local): array
     {
         $body = "**Routine: {$routine['title']}**\n\n{$routine['ask']}";
         if ($routine['report'] ?? false) {
@@ -102,7 +114,7 @@ class Routines
             Log::error('Routine failed', ['routine' => $key, 'error' => $e->getMessage()]);
         }
 
-        return $message;
+        return [$message, $run->fresh()?->status === AgentRun::FAILED];
     }
 
     /** What the Secretary cannot read herself: the website week and what waits for the owner. */

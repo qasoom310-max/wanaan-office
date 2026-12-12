@@ -135,6 +135,26 @@ class OfficeModelTest extends TestCase
         $this->assertTrue(Setting::read('routine:owner-report') === '2026-12-17');
     }
 
+    public function test_a_routine_whose_turn_failed_is_tried_again_up_to_three_times(): void
+    {
+        User::factory()->owner()->create();
+        $this->model->problem = 'The AI service is busy.';
+        $routines = app(Routines::class);
+        $this->travelTo(Carbon::parse('2026-12-06 11:30', 'Asia/Bahrain'));
+
+        $this->assertContains('limo-week', $routines->runDue());
+        $this->assertContains('limo-week', $routines->runDue(), 'Failed: tried again on the next beat.');
+        $this->assertContains('limo-week', $routines->runDue(), 'Third and last try.');
+        $this->assertNotContains('limo-week', $routines->runDue(), 'Three tries, then it waits for next week.');
+        $this->assertSame('2026-12-06', Setting::read('routine:limo-week'));
+
+        // One that works the first time is not run again.
+        $this->model->problem = null;
+        $this->travelTo(Carbon::parse('2026-12-13 11:30', 'Asia/Bahrain'));
+        $this->assertContains('limo-week', $routines->runDue());
+        $this->assertNotContains('limo-week', $routines->runDue());
+    }
+
     public function test_a_request_the_it_manager_stopped_in_goes_back_to_him_by_itself(): void
     {
         $job = WebJob::create(['agent' => 'mkt', 'title' => 'Fix the airport page title', 'details' => 'x', 'status' => 'owner', 'it_reason' => 'The IT Manager stopped without finishing. He said: …']);

@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\MonthlyReport;
 use App\Models\PlanPage;
 use App\Models\Question;
+use App\Models\Scorecard;
 use App\Models\Setting;
 use App\Models\WebJob;
 use App\Office\Routines;
@@ -34,6 +35,7 @@ class DeskController extends Controller
             'team' => $team,
             'spending' => $spending,
             'report' => Routines::latestReport(),
+            'scorecard' => Scorecard::latest(),
             'coming' => $routines->schedule(),
             'questions' => Question::whereNull('answered_at')->orderBy('id')->get(),
             'ideas' => Idea::whereIn('status', ['wait', 'rethink'])->orderBy('id')->get(),

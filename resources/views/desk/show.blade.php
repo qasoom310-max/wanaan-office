@@ -108,6 +108,25 @@
         </div>
 
         <aside class="desk-side">
+            <section class="panel" id="numbers">
+                <div class="row-h"><h2>Today's numbers</h2>@if ($scorecard)<span class="muted small">{{ $scorecard->day->format('D j M') }}</span>@endif</div>
+                @if ($scorecard)
+                    <ul class="plain">
+                        @foreach (\App\Office\Scorecard\ScorecardMaker::METRICS as $metric => $meaning)
+                            @if ($scorecard->value($metric) !== null)
+                                <li title="{{ $meaning }}"><b>{{ str_contains($meaning, 'BHD') ? number_format($scorecard->value($metric), 0).' BHD' : number_format($scorecard->value($metric)) }}</b> · {{ \Illuminate\Support\Str::after($meaning, ': ') }} <span class="muted">({{ \Illuminate\Support\Str::before($meaning, ':') }})</span></li>
+                            @endif
+                        @endforeach
+                    </ul>
+                    @if ($scorecard->problems)
+                        <p class="muted small">Not read today: {{ implode('; ', $scorecard->problems) }}</p>
+                    @endif
+                    <p class="muted small">Read from the ERP every morning at 5, by code. Agents quote these numbers, they do not type their own.</p>
+                @else
+                    <p class="muted small">The first numbers come tomorrow morning at 5, read from the ERP.</p>
+                @endif
+            </section>
+
             <section class="panel">
                 <h2>Coming up</h2>
                 <ul class="plain">
