@@ -23,7 +23,12 @@
     }
 }
 body { background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.5; }
-.wrap { max-width: 1240px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 48px; display: grid; gap: 18px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-left)) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+/* A grid item is never narrower than its longest word by default, so one long link
+   in a job or a message widened the whole page past the screen (sideways scroll on
+   desktop). Let the boxes shrink and let long words break instead. */
+.wrap > *, .list > *, .row > *, .panel > *, details > * { min-width: 0; }
+.row, .panel, .m, .meta { overflow-wrap: anywhere; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { font-weight: 600; font-size: 20px; letter-spacing: -0.01em; }
 .brand small { font-weight: 400; font-size: 13px; color: var(--muted); margin-inline-start: 8px; }
@@ -207,7 +212,7 @@ input.field, textarea.field { font: 14px inherit; font-family: inherit; backgrou
 .report { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; line-height: 1.6; max-width: 900px; }
 .report h1 { font-size: 20px; font-weight: 700; margin: 0 0 8px; } .report h2 { font-size: 16px; font-weight: 700; margin: 16px 0 4px; } .report h3 { font-weight: 700; margin: 12px 0 2px; }
 .report ul { list-style: disc; padding-inline-start: 22px; } .report ol { list-style: decimal; padding-inline-start: 22px; }
-.report p { margin: 6px 0; } .report table { border-collapse: collapse; margin: 8px 0; } .report td, .report th { border: 1px solid var(--line); padding: 4px 8px; }
+.report p { margin: 6px 0; } .report table { border-collapse: collapse; margin: 8px 0; display: block; max-width: 100%; overflow-x: auto; } .report td, .report th { border: 1px solid var(--line); padding: 4px 8px; }
 @media print { .top, .no-print { display: none !important; } .report { border: 0; padding: 0; } }
 .scene-wrap { display: grid; grid-template-columns: 1fr 300px; gap: 14px; }
 .scene { position: relative; height: min(76vh, 760px); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 30%, #1d2a36 0%, #0b1117 70%); }

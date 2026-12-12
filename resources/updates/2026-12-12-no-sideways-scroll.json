@@ -1,0 +1,25 @@
+{
+    "area": "office",
+    "title": "Pages no longer slide sideways on a computer",
+    "points": [
+        "A long link in a job, a message or a report no longer makes the page wider than the screen. Long text now wraps inside its box.",
+        "This fixes the sideways scroll bar on the Website page and on every other office page."
+    ],
+    "details": [
+        "Before: when a job or a message held a very long link (for example a WhatsApp link with a message written into it), the whole page became as wide as that link. A scroll bar appeared at the bottom of the screen, the status labels moved off to the right, and every long line was cut off at the edge, so you had to scroll sideways to read it.",
+        "Now: the page always stays as wide as your screen. A long link breaks onto the next line inside its box, and ordinary text wraps normally. A wide table in a monthly report scrolls sideways on its own, inside its box, without moving the page.",
+        "Nothing changed in what the pages show, only how long text fits on them."
+    ],
+    "guide": [
+        "Open the Website page (or any office page) on your computer.",
+        "Read the jobs as usual: long links and long texts now wrap, and there is no scroll bar at the bottom of the screen.",
+        "If a monthly report has a wide table, swipe or scroll inside the table to see its other columns."
+    ],
+    "images": [
+        {
+            "before": "website-before.png",
+            "after": "website-after.png",
+            "caption": "A job on the Website page with a long link: before, the text ran off the right edge; now it wraps inside the box."
+        }
+    ]
+}
