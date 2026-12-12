@@ -5,6 +5,8 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\FactController;
 use App\Http\Controllers\IdeaController;
+use App\Http\Controllers\Mcp\ConnectionController;
+use App\Http\Controllers\Mcp\OAuthController;
 use App\Http\Controllers\NameController;
 use App\Http\Controllers\OfficeController;
 use App\Http\Controllers\OfficeSwitchController;
@@ -54,6 +56,9 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     }))->name('home');
     Route::post('logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('switch/{office}', [OfficeSwitchController::class, 'go'])->middleware('can:owner')->where('office', '[a-z0-9-]+')->name('switch');
+    // Connecting Claude (the /mcp connector): the owner signs in here and presses Allow.
+    Route::get('oauth/authorize', [OAuthController::class, 'show'])->middleware('throttle:30,1')->name('mcp.authorize');
+    Route::post('oauth/authorize', [OAuthController::class, 'decide'])->middleware('throttle:30,1')->name('mcp.authorize.decide');
     Route::get('password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 
@@ -117,5 +122,6 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::put('settings/budget', [SettingsController::class, 'budget'])->name('settings.budget');
         Route::put('settings/erp', [SettingsController::class, 'erp'])->name('settings.erp');
+        Route::delete('settings/claude/{token}', [ConnectionController::class, 'destroy'])->name('mcp.connections.destroy');
     });
 });

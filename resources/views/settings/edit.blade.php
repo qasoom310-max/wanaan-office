@@ -113,4 +113,24 @@
             <p class="muted" style="margin:0">Not connected. The marketing team stays "Talk only" until it is (php artisan office:connect-seo).</p>
         @endif
     </div>
+
+    <div class="panel" id="claude" style="max-width:560px">
+        <b>Claude connector</b>
+        <p class="muted" style="margin:0">Work with the office from Claude. In claude.ai: Settings → Connectors → Add custom connector, paste this address, then sign in here as an owner and press Allow. In Claude Code: <code>claude mcp add --transport http office {{ $mcpUrl }}</code>.</p>
+        <code style="display:block;overflow-wrap:anywhere;background:var(--sunk);padding:8px;border-radius:6px;font-size:12px">{{ $mcpUrl }}</code>
+        <button class="btn ghost sm" type="button" data-copy="{{ $mcpUrl }}" style="width:max-content">Copy the address</button>
+        @if ($claudeConnections->isEmpty())
+            <p class="muted" style="margin:0">Nothing is connected yet.</p>
+        @else
+            <div class="list">
+                @foreach ($claudeConnections as $connection)
+                    <form method="POST" action="{{ route('mcp.connections.destroy', $connection) }}" class="meta" style="justify-content:space-between" onsubmit="return confirm('Disconnect this Claude?')">
+                        @csrf @method('DELETE')
+                        <span>{{ $connection->client?->name ?? 'Claude' }} · {{ $connection->user?->name }} · last used {{ $connection->last_used_at?->diffForHumans() ?? 'not yet' }}</span>
+                        <button class="btn ghost sm" type="submit">Disconnect</button>
+                    </form>
+                @endforeach
+            </div>
+        @endif
+    </div>
 @endsection

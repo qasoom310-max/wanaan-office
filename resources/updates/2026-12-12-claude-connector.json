@@ -1,0 +1,33 @@
+{
+    "area": "settings",
+    "title": "Work with the office from Claude",
+    "points": [
+        "Owners can add the office to Claude as a connector, then ask Claude about the office or write to an agent from there.",
+        "Claude works as you: it sees what you can see, and it cannot approve website changes, decide IT requests, or change settings and users.",
+        "Every connection is listed in Settings with a Disconnect button."
+    ],
+    "details": [
+        "Before: everything in the office had to be done on the office pages. To ask what the agents were working on, read a chat or answer a question, you had to open the office.",
+        "Now: the office has a connector address (shown in Settings, under Claude connector). Add it to Claude once, sign in here and press Allow. Claude can then read the chats, questions, IT board, website work, facts and monthly reports, write in a chat, and (for the owner who answers the questions) answer an agent's question.",
+        "An agent answers a message sent from Claude the same way as one sent from the office page, in a minute or two. Ask Claude to read the chat again to see the answer.",
+        "Only owners can connect. A connection stops working at once if you press Disconnect, or if the person is no longer an owner or is switched off. Approving website changes and deciding IT requests stay on the office pages, on purpose."
+    ],
+    "guide": [
+        "Open Setup, then Settings, and find Claude connector.",
+        "Press Copy the address.",
+        "In Claude (claude.ai), open Settings, then Connectors, then Add custom connector. Give it a name, paste the address and add it.",
+        "Press Connect. The office opens: sign in if asked, read the page, and press Allow.",
+        "Back in Claude, ask for example: \"What is waiting for me in the office?\"",
+        "To stop it, press Disconnect next to the connection in Settings."
+    ],
+    "images": [
+        {
+            "after": "settings-after.png",
+            "caption": "The new Claude connector box in Settings, with the address to copy."
+        },
+        {
+            "after": "allow-after.png",
+            "caption": "The page where you allow Claude to work in the office as you."
+        }
+    ]
+}

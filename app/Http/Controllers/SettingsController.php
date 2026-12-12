@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Console\Commands\Tick;
+use App\Models\McpToken;
 use App\Models\Setting;
 use App\Office\AgentModel;
 use App\Office\Erp\ErpClient;
@@ -47,6 +48,9 @@ class SettingsController extends Controller
             'lastTick' => Setting::read(Tick::LAST),
             // Only the last four characters are ever shown back.
             'keyEnding' => $key !== null ? substr($key, -4) : null,
+            // Claude connected as a custom connector: one live key pair per connection.
+            'mcpUrl' => url('mcp'),
+            'claudeConnections' => McpToken::with(['client', 'user'])->whereNull('revoked_at')->where('refresh_expires_at', '>', now())->latest('id')->get(),
         ]);
     }
 
