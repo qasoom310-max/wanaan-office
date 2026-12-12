@@ -1,0 +1,22 @@
+{
+    "area": "agents",
+    "title": "Goals: managers now chase a target by themselves, for days, without you chatting",
+    "points": [
+        "A new Goals page: a monthly target on one of the morning numbers, owned by one manager. The first one is set: Limousine 20,000 BHD a month, owned by the Limousine Manager.",
+        "When a goal falls behind and nothing is working on it, its manager is woken by itself to start a mission: their own piece of work towards the goal.",
+        "A mission lives in its own room. The manager wakes up there by itself for each next step, for as many days as it takes, until it is done or dropped. Only you can read the room, and you can write in it or stop the mission."
+    ],
+    "details": [
+        "Until now the agents only thought when someone wrote to them or a weekly routine asked them. Now they carry their own work.",
+        "Every morning, after the numbers are read from the ERP, each goal is compared with where it should be by that day (the target spread evenly over the month). If it is more than 10% short and no mission is open for it, its manager is woken in the managers room to look at why and start a mission, or say why not. A goal that stays behind is raised again after 3 days, not every morning.",
+        "A mission has a plan, a next step and a time to wake up. At the end of each turn the manager says what is next and when (from 1 hour to 7 days), or that it waits for someone, or closes it as done or dropped. If they forget, they wake again after 48 hours, so no mission is forgotten.",
+        "To keep the bill small, at most 2 mission turns run per timer beat, each manager has at most 3 open missions, and missions pause by themselves when the monthly AI budget is used up.",
+        "Only managers start missions. Employees still go through their manager."
+    ],
+    "guide": [
+        "Open Goals (next to My desk).",
+        "Check the Limousine goal. Under \"Change this goal\" you can change the target, the number it follows or its manager, or pause it.",
+        "To add a goal: under \"Add a goal\", give it a name, pick the number it follows, the monthly target and the manager, and press \"Add goal\".",
+        "Open a mission to read its room. Write in it to steer the manager, or press \"Stop this mission\"."
+    ]
+}

@@ -11,6 +11,7 @@ use App\Office\Erp\FareSeo;
 use App\Office\Seo\SeoClient;
 use App\Office\Tools\AgentTool;
 use App\Office\Tools\ErpTools;
+use App\Office\Tools\MissionTools;
 use App\Office\Tools\OfficeTools;
 use App\Office\Tools\SeoTools;
 use App\Office\Tools\WebsiteTools;
@@ -295,6 +296,8 @@ class Team
         if ($this->get($agent)['manager'] ?? false) {
             $tools[] = $office->monthlyReport($agent);
         }
+        // Managers chase their goals with missions they carry over days.
+        array_push($tools, ...app(MissionTools::class)->for($agent, $channel));
 
         return $tools;
     }

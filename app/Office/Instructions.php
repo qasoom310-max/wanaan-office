@@ -4,9 +4,12 @@ namespace App\Office;
 
 use App\Jobs\RunAgent;
 use App\Models\Fact;
+use App\Models\Goal;
 use App\Models\Idea;
 use App\Models\Message;
+use App\Models\Mission;
 use App\Models\Question;
+use App\Models\Scorecard;
 use App\Models\User;
 use App\Models\WebJob;
 use App\Office\Tools\WebsiteTools;
@@ -186,6 +189,21 @@ class Instructions
     /**
      * The part only this agent gets, sent after the conversation.
      */
+    /** What an agent reads in its mission's room. */
+    private function missionRoom(Mission $mission, string $agent): string
+    {
+        if ($mission->agent !== $agent) {
+            return 'This is the room of the '.$this->team->title($mission->agent).'\'s mission "'.$mission->title.'". Answer what you were asked; the mission is theirs.';
+        }
+
+        return 'This is the room of your mission #'.$mission->id.' "'.$mission->title.'" (now: '.(Mission::STATUSES[$mission->status] ?? $mission->status).($mission->goal ? '; goal: '.$mission->goal->title : '').').'
+            ."\nYour plan: ".$mission->plan
+            .($mission->result ? "\nResult: ".$mission->result : '')
+            ."\nThe owner reads this room. Work for real: look things up, ask colleagues, ask the owner, file IT or website requests, write what you did and found here. When the owner writes here, answer the owner."
+            ."\nEnd every turn with mission_next (what next, and when to wake), mission_waiting (who must do what) or mission_close (done or dropped). Without it you wake again in ".Mission::DEFAULT_WAKE_HOURS.' hours.'
+            ."\nWhen you start, check the mission still makes sense against the numbers; drop it with a reason if it does not.";
+    }
+
     public function agent(string $agent, string $channel, bool $meeting = false, string $budget = Spending::NORMAL, ?int $ownerId = null): string
     {
         $profile = $this->team->get($agent);
@@ -234,6 +252,14 @@ class Instructions
             $manager = $this->team->managerOf($agent);
             $lines[] = 'You do not speak to the owner directly: bring questions, ideas and problems to '.($manager !== null ? 'your manager, the '.$this->team->title($manager) : 'the right manager').' with office_ask_colleague, and they decide whether the owner must hear it. You may still suggest and plan freely.';
         }
+        if ($this->team->isManager($agent)) {
+            $goals = Goal::where('status', Goal::ACTIVE)->where('agent', $agent)->orderBy('id')->get();
+            if ($goals->isNotEmpty()) {
+                $card = Scorecard::latest();
+                $lines[] = "Your goals (the office's numbers, read from the ERP every morning; quote them, never make up progress):\n- ".$goals->map(fn (Goal $goal): string => $goal->line($card))->implode("\n- ")
+                    ."\nYou chase them with missions (mission_goals, mission_start): your own work over days, in its own room, waking up by yourself.";
+            }
+        }
         $waiting = Question::where('agent', $agent)->whereNull('answered_at')->orderBy('id')->pluck('question');
         $lines[] = $waiting->isEmpty()
             ? 'You have no questions waiting for the owner.'
@@ -249,9 +275,11 @@ class Instructions
                 'If it does not touch your job and you have nothing important to add, reply with exactly: '.RunAgent::READ_ONLY_REPLY,
             );
         } else {
+            $mission = ($missionId = Channels::missionId($channel)) !== null ? Mission::find($missionId) : null;
             $idea = ($ideaId = Channels::ideaId($channel)) !== null ? Idea::find($ideaId) : null;
             $job = ($jobId = Channels::webJobId($channel)) !== null ? WebJob::find($jobId) : null;
             $lines[] = match (true) {
+                $mission !== null => $this->missionRoom($mission, $agent),
                 $job !== null && $agent === 'it' => $this->websiteJob($job),
                 $job !== null => 'This is the discussion on your website request #'.$job->id.' "'.$job->title.'" (now: '.(WebJob::STATUSES[$job->status] ?? $job->status).').'
                     .($job->it_reason ? ' The IT Manager\'s reason: '.$job->it_reason.'.' : '')

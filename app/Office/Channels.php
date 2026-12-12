@@ -4,6 +4,7 @@ namespace App\Office;
 
 use App\Models\Idea;
 use App\Models\Message;
+use App\Models\Mission;
 use App\Models\User;
 use App\Models\WebJob;
 
@@ -30,6 +31,10 @@ class Channels
             return WebJob::whereKey(self::webJobId($channel))->exists();
         }
 
+        if (self::missionId($channel) !== null) {
+            return Mission::whereKey(self::missionId($channel))->exists();
+        }
+
         return str_starts_with($channel, 'direct:') && $this->team->exists(substr($channel, 7));
     }
 
@@ -39,7 +44,19 @@ class Channels
      */
     public function canRead(string $channel, User $user): bool
     {
-        return $this->isValid($channel) && ($channel !== Message::MANAGERS || $user->isBoss());
+        return $this->isValid($channel) && (! self::isBossOnly($channel) || $user->isBoss());
+    }
+
+    /** The managers room and the mission rooms: the managers' own work, read by the boss only. */
+    public static function isBossOnly(string $channel): bool
+    {
+        return $channel === Message::MANAGERS || self::missionId($channel) !== null;
+    }
+
+    /** The mission a room belongs to ("mission:<id>"), or null. */
+    public static function missionId(string $channel): ?int
+    {
+        return preg_match('/^mission:(\d+)$/', $channel, $match) === 1 ? (int) $match[1] : null;
     }
 
     /**
@@ -96,6 +113,7 @@ class Channels
             str_starts_with($channel, 'direct:') => substr($channel, 7),
             self::ideaId($channel) !== null => Idea::find(self::ideaId($channel))?->agent ?? 'it',
             self::webJobId($channel) !== null => 'it',
+            self::missionId($channel) !== null => Mission::find(self::missionId($channel))?->agent ?? 'sec',
             $channel === Message::EVERYONE => $this->team->mentionedIn($text) ?? 'sec',
             $channel === Message::MANAGERS => $this->team->mentionedIn($text) ?? 'sec',
             default => 'sec',
@@ -108,6 +126,7 @@ class Channels
             str_starts_with($channel, 'direct:') => $this->team->label(substr($channel, 7)),
             self::ideaId($channel) !== null => 'IT request: '.(Idea::find(self::ideaId($channel))?->title ?? ''),
             self::webJobId($channel) !== null => 'Website request: '.(WebJob::find(self::webJobId($channel))?->title ?? ''),
+            self::missionId($channel) !== null => 'Mission: '.(Mission::find(self::missionId($channel))?->title ?? ''),
             $channel === Message::EVERYONE => 'Everyone',
             $channel === Message::MANAGERS => 'Managers room',
             default => $this->team->label('sec'),

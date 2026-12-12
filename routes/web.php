@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\FactController;
+use App\Http\Controllers\GoalController;
 use App\Http\Controllers\IdeaController;
 use App\Http\Controllers\Mcp\ConnectionController;
 use App\Http\Controllers\Mcp\OAuthController;
@@ -95,6 +96,11 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
         Route::post('it/{idea}', [IdeaController::class, 'decide'])->name('ideas.decide');
         Route::post('it/{idea}/reconsider', [IdeaController::class, 'reconsider'])->name('ideas.reconsider');
         Route::post('website-plan/{page}', [PlanController::class, 'decide'])->name('plan.decide');
+        Route::get('goals', [GoalController::class, 'index'])->name('goals');
+        Route::post('goals', [GoalController::class, 'store'])->name('goals.store');
+        Route::post('goals/{goal}', [GoalController::class, 'update'])->name('goals.update');
+        Route::get('goals/missions/{mission}', [GoalController::class, 'mission'])->name('goals.mission');
+        Route::post('goals/missions/{mission}/drop', [GoalController::class, 'drop'])->name('goals.mission.drop');
     });
 
     Route::middleware('can:owner')->group(function () {

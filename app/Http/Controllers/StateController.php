@@ -41,7 +41,7 @@ class StateController extends Controller
         $runs = AgentRun::whereIn('status', [AgentRun::WAITING, AgentRun::WORKING])
             ->where(fn ($query) => $query->whereNull('owner_id')->orWhere('owner_id', $user->id))
             // What happens in the managers room is the boss's only.
-            ->when(! $user->isBoss(), fn ($query) => $query->where('channel', '!=', Message::MANAGERS))
+            ->when(! $user->isBoss(), fn ($query) => $query->where('channel', '!=', Message::MANAGERS)->where('channel', 'not like', 'mission:%'))
             ->orderBy('id')->get()
             ->map(fn (AgentRun $run): array => [
                 'id' => $run->id,

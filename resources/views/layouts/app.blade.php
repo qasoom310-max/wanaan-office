@@ -53,6 +53,7 @@
             <nav class="tabs" aria-label="Pages">
                 @if ($isBoss)
                     <a href="{{ route('desk') }}" @if(request()->routeIs('desk')) aria-current="page" @endif>My desk @if($needsMe)<span class="n">{{ $needsMe }}</span>@endif</a>
+                    <a href="{{ route('goals') }}" @if(request()->routeIs('goals*')) aria-current="page" @endif>Goals</a>
                 @endif
                 @if ($approver && ! $isBoss)
                     <a href="{{ route('website') }}" @if(request()->routeIs('website*')) aria-current="page" @endif>My approvals @if($changesWaiting)<span class="n">{{ $changesWaiting }}</span>@endif</a>

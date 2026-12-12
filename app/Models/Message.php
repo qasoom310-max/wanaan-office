@@ -41,7 +41,7 @@ class Message extends Model
     public static function isPrivate(string $channel): bool
     {
         // A website request's discussion is shared: everyone who sees the request reads it.
-        return $channel !== self::EVERYONE && $channel !== self::MANAGERS && ! str_starts_with($channel, 'web:');
+        return $channel !== self::EVERYONE && $channel !== self::MANAGERS && ! str_starts_with($channel, 'web:') && ! str_starts_with($channel, 'mission:');
     }
 
     /**

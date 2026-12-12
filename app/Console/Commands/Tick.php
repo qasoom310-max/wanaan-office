@@ -6,6 +6,7 @@ use App\Jobs\RunAgent;
 use App\Models\Setting;
 use App\Models\User;
 use App\Office\Erp\FareSeo;
+use App\Office\Missions;
 use App\Office\Routines;
 use App\Office\Scorecard\ScorecardMaker;
 use App\Office\Website\WebsiteWork;
@@ -64,6 +65,11 @@ class Tick extends Command
         $this->line('Routines run: '.($ran === [] ? 'none' : implode(', ', $ran)));
         $this->monthlyReports();
         $this->scorecard();
+        $missions = app(Missions::class);
+        $raised = $missions->raiseBehindGoals();
+        $this->line('Goals behind raised: '.($raised === [] ? 'none' : implode(', ', $raised)));
+        $woken = $missions->wakeDue();
+        $this->line('Missions woken: '.($woken === [] ? 'none' : implode(', ', $woken)));
 
         return self::SUCCESS;
     }

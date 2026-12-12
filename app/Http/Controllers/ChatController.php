@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Message;
 use App\Models\MessageFile;
+use App\Office\Channels;
 use App\Office\ChatPoster;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,9 +17,9 @@ class ChatController extends Controller
     public function file(Request $request, MessageFile $file): StreamedResponse
     {
         $message = $file->message;
-        $allowed = match ($message->channel) {
-            Message::EVERYONE => $message->owner_id === null,
-            Message::MANAGERS => $message->owner_id === null && $request->user()->isBoss(),
+        $allowed = match (true) {
+            $message->channel === Message::EVERYONE => $message->owner_id === null,
+            Channels::isBossOnly($message->channel) => $message->owner_id === null && $request->user()->isBoss(),
             default => $message->owner_id === $request->user()->id,
         };
         abort_unless($allowed, 404);
