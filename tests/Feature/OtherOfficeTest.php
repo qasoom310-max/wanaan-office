@@ -61,6 +61,27 @@ class OtherOfficeTest extends TestCase
         $this->assertStringNotContainsString('wanaan-bh.com', $prompt);
     }
 
+    public function test_hashtag_limos_office_has_its_own_company_team_routines_and_playbooks(): void
+    {
+        $this->useProfile('hashtag');
+
+        $this->assertSame(['sec', 'it', 'mkt', 'res'], array_keys(app(Team::class)->all()));
+        $this->assertSame(['trend-brief', 'marketing-plan', 'marketing-chase', 'owner-report'], array_keys(config('office.routines')));
+        $this->assertSame(resource_path('office/playbooks/hashtag/mkt.md'), Instructions::playbookPath('mkt'));
+        $this->assertFileExists(Instructions::playbookPath('mkt'));
+        $this->assertFileExists(Instructions::playbookPath('it'));
+        foreach (config('office.routines') as $routine) {
+            $this->assertTrue(app(Team::class)->exists($routine['agent']), 'Every routine belongs to an agent this office has.');
+        }
+
+        $prompt = app(Instructions::class)->office();
+        $this->assertStringContainsString('Hashtag Limo', $prompt);
+        $this->assertStringContainsString('hashtaglimo.com', $prompt);
+        $this->assertStringNotContainsString('wanaan-bh.com', $prompt);
+        $this->assertStringNotContainsString('Kaleem', $prompt);
+        $this->assertSame('hashtaglimo.com', config('office.company.website'));
+    }
+
     /**
      * The deploy (deploy.yml, job "offices") finds the offices by reading config/office.php
      * with this pattern; an office it cannot read would never be deployed or set up.

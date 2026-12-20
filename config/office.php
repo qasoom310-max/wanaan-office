@@ -31,6 +31,7 @@ $office = [
     'offices' => [
         'wanaan' => ['name' => 'Wanaan', 'path' => ''],
         'kaleem' => ['name' => 'Kaleem', 'path' => '/kaleem'],
+        'hashtag' => ['name' => 'Hashtag Limo', 'path' => '/hashtag'],
     ],
     // The same secret in every office's .env, so one office can vouch for its owner to the next
     // and managers can read the other offices' monthly reports.
