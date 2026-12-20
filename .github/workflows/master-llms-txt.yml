@@ -1,8 +1,10 @@
 name: Master website - llms.txt (manual, one-time)
 
-# master-maintenance.shop/llms.txt still listed the temporary Hostinger address
-# (*.hostingersite.com) instead of the real domain. "check" only looks; "fix" regenerates.
-# THIS REPOSITORY IS PUBLIC: it prints option names and counts, never their values.
+# master-maintenance.shop/llms.txt listed the temporary Hostinger address (*.hostingersite.com)
+# instead of the real domain: the Hostinger Tools plugin wrote its copy (uploads/hostinger/llms.txt)
+# while the site still had that address and never wrote it again. "check" only looks; "fix" has the
+# plugin write it again (its own command: llms.txt off, then on) and runs the plugin's jobs that add
+# the page list. THIS REPOSITORY IS PUBLIC: it prints counts and addresses of public pages only.
 on:
   workflow_dispatch:
     inputs:
@@ -29,36 +31,27 @@ jobs:
           ssh -p ${{ secrets.SSH_PORT }} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "MODE='$MODE' bash -s" <<'REMOTE'
           set -uo pipefail
           cd "$HOME/domains/master-maintenance.shop/public_html" || { echo "Site folder not found."; exit 1; }
-          P=$(wp db prefix 2>/dev/null)
-          echo "home: $(wp option get home)"; echo "siteurl: $(wp option get siteurl)"
-          if [ -f llms.txt ]; then echo "llms.txt is a file ($(wc -l < llms.txt) lines); old address in it: $(grep -c hostingersite llms.txt)"; else echo "llms.txt is not a file (made on request)"; fi
-          echo "Served now, old address lines: $(curl -s https://master-maintenance.shop/llms.txt | grep -c hostingersite)"
-          echo "--- Active plugins"; wp plugin list --status=active --fields=name,version --format=csv
-          echo "--- Options holding the old address (name, length)"
-          wp db query "SELECT option_name, LENGTH(option_value) FROM ${P}options WHERE option_value LIKE '%hostingersite.com%'" --skip-column-names
-          echo "--- Old address in posts / postmeta"
-          wp db query "SELECT 'posts', COUNT(*) FROM ${P}posts WHERE post_content LIKE '%hostingersite.com%' OR guid LIKE '%hostingersite.com%' UNION ALL SELECT 'postmeta', COUNT(*) FROM ${P}postmeta WHERE meta_value LIKE '%hostingersite.com%'" --skip-column-names
-          echo "--- Where the plugin makes llms.txt"
-          grep -rln -i "llms" wp-content/plugins/hostinger*/ --include=*.php 2>/dev/null | head -10
-          grep -rhoE "(update_option|get_option|set_transient|get_transient|delete_transient|add_action|do_action)\( *['\"][a-z0-9_]*llms[a-z0-9_]*['\"]" wp-content/plugins/hostinger*/ --include=*.php 2>/dev/null | sort -u | head -20
-          grep -rhoE "function [a-zA-Z_]*(generate|regenerate|create|write|update)[a-zA-Z_]*\(" $(grep -rln -i "llms" wp-content/plugins/hostinger*/ --include=*.php 2>/dev/null | head -5) 2>/dev/null | sort -u | head -20
+          F=wp-content/uploads/hostinger/llms.txt
+          served() { curl -s "https://master-maintenance.shop/llms.txt?r=$RANDOM$RANDOM"; }
+          report() {
+            echo "Stored copy: $( [ -f "$F" ] && echo "$(wc -l < "$F") lines, old address $(grep -c hostingersite "$F"), real address $(grep -c 'master-maintenance\.shop' "$F")" || echo none)"
+            echo "Served: old address $(served | grep -c hostingersite), real address $(served | grep -c 'master-maintenance\.shop')"
+          }
+          echo "home: $(wp option get home)"; echo "llms.txt setting: $(wp hostinger ai status)"
+          echo "Old address left in the database: $(wp eval 'global $wpdb; $l = "%hostingersite.com%"; echo (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_content LIKE %s", $l)) + (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_value LIKE %s", $l)) + (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE %s", $l));')"
+          report
 
           if [ "$MODE" = "fix" ]; then
             echo "=== Fix"
-            # Keep a copy of the database first.
-            mkdir -p "$HOME/backups"; B="$HOME/backups/master-before-llms-$(date +%Y%m%d-%H%M%S).sql"
-            wp db export "$B" --quiet && chmod 600 "$B" && echo "Database copy kept on the server."
-            # The temporary address anywhere in the database becomes the real one (serialised data is handled by wp-cli).
-            wp search-replace '//arched-powderblue-gaur-31.hostingersite.com' '//master-maintenance.shop' --all-tables-with-prefix --precise --skip-columns=guid --report-changed-only --format=count | sed 's/^/Values changed: /'
-            # A stored llms.txt goes, so the plugin writes it again from the real address.
-            [ -f llms.txt ] && grep -q hostingersite llms.txt && mv llms.txt "$HOME/backups/master-llms-old-$(date +%Y%m%d-%H%M%S).txt" && echo "Old llms.txt file moved aside."
-            wp cache flush --quiet 2>/dev/null; wp transient delete --all --quiet 2>/dev/null
+            [ -f "$F" ] && mkdir -p "$HOME/backups" && cp "$F" "$HOME/backups/master-llms-old-$(date +%Y%m%d-%H%M%S).txt" && echo "Old copy kept on the server."
+            wp hostinger ai llmstxt 0 >/dev/null 2>&1
+            wp hostinger ai llmstxt 1 2>&1 | tail -2
+            # The page list is added by the plugin's scheduled jobs: run them now (each run may schedule the next batch).
+            for i in 1 2 3 4; do wp action-scheduler run --batch-size=25 --quiet 2>/dev/null || wp cron event run --due-now --quiet 2>/dev/null; sleep 2; done
             wp litespeed-purge all --quiet 2>/dev/null || true
-            # Saving the front page once makes the plugin write llms.txt again.
-            FP=$(wp option get page_on_front); [ "${FP:-0}" -gt 0 ] && wp post update "$FP" --post_modified="$(date '+%Y-%m-%d %H:%M:%S')" --quiet && echo "Front page saved again."
-            sleep 3
-            echo "Served now, old address lines: $(curl -s -H 'Cache-Control: no-cache' "https://master-maintenance.shop/llms.txt?r=$RANDOM" | grep -c hostingersite)"
-            echo "Real address lines: $(curl -s "https://master-maintenance.shop/llms.txt?r=$RANDOM" | grep -c 'master-maintenance.shop')"
+            report
+            echo "--- First lines served now"
+            served | head -12
           fi
           echo "Done."
           REMOTE
