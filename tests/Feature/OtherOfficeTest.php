@@ -61,13 +61,25 @@ class OtherOfficeTest extends TestCase
         $this->assertStringNotContainsString('wanaan-bh.com', $prompt);
     }
 
-    public function test_hashtag_limos_office_has_its_own_company_team_routines_and_playbooks(): void
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function newerOffices(): array
     {
-        $this->useProfile('hashtag');
+        return [
+            'Hashtag Limo' => ['hashtag', 'Hashtag Limo', 'hashtaglimo.com'],
+            'Master' => ['master', 'Master A/C Repair', 'master-maintenance.shop'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('newerOffices')]
+    public function test_newer_offices_have_their_own_company_team_routines_and_playbooks(string $profile, string $company, string $website): void
+    {
+        $this->useProfile($profile);
 
         $this->assertSame(['sec', 'it', 'mkt', 'res'], array_keys(app(Team::class)->all()));
         $this->assertSame(['trend-brief', 'marketing-plan', 'marketing-chase', 'owner-report'], array_keys(config('office.routines')));
-        $this->assertSame(resource_path('office/playbooks/hashtag/mkt.md'), Instructions::playbookPath('mkt'));
+        $this->assertSame(resource_path("office/playbooks/{$profile}/mkt.md"), Instructions::playbookPath('mkt'));
         $this->assertFileExists(Instructions::playbookPath('mkt'));
         $this->assertFileExists(Instructions::playbookPath('it'));
         foreach (config('office.routines') as $routine) {
@@ -75,11 +87,11 @@ class OtherOfficeTest extends TestCase
         }
 
         $prompt = app(Instructions::class)->office();
-        $this->assertStringContainsString('Hashtag Limo', $prompt);
-        $this->assertStringContainsString('hashtaglimo.com', $prompt);
+        $this->assertStringContainsString($company, $prompt);
+        $this->assertStringContainsString($website, $prompt);
         $this->assertStringNotContainsString('wanaan-bh.com', $prompt);
         $this->assertStringNotContainsString('Kaleem', $prompt);
-        $this->assertSame('hashtaglimo.com', config('office.company.website'));
+        $this->assertSame($website, config('office.company.website'));
     }
 
     /**
