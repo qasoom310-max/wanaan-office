@@ -171,7 +171,11 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 ## Office notes: Rent Car Fares SEO by the Marketing Manager (2026-12-06)
 
 - **What starts it:** someone in the ERP presses "Generate with Marketing Manager" on a Rent Car Fares car (the button was called "Ask Marketing Manager for SEO" until 2026-12-22). `App\Office\Erp\FareSeo::check()`, called from `office:tick`, reads `GET rental/fare-seo-requests` for every connected company. It does this at most every 10 minutes, handing over at most 5 per check, and never while his monthly budget is used up.
-- **Started in the same beat (2026-12-22):** `RunAgent::resumeUnclaimed()` gives a chat turn a minute of grace, because the web request that made it is about to run it. A turn in a car's room (`Channels::FARE_SEO`) has no web request, so it starts in the beat that handed it over. Nothing calls the office from the ERP: a request waits for the next beat, 10 minutes at most.
+- **Started in the same beat (2026-12-22):** `RunAgent::resumeUnclaimed()` gives a chat turn a minute of grace, because the web request that made it is about to run it. A turn in a car's room (`Channels::FARE_SEO`) has no web request, so it starts in the beat that handed it over.
+- **The ERP's page rings the office (2026-12-22):** the browser of the person who pressed the button sends one empty POST to `ring/fare-seo` (`routes/erp.php`, outside the web group: no session, no key, and the call carries nothing). `FareSeoRingController` always answers 204. After the answer it runs `FareSeo::answerRing()`: a forced look at the ERP, then `RunAgent::resumeUnclaimed(Channels::FARE_SEO)`, so his turn starts at once. Without a ring, a request still waits for the next beat, 10 minutes at most.
+  - Anyone can send a ring, so it is worth only the look the timer would take anyway. `FareSeo::mayAnswerRing()` answers 6 a minute and 60 an hour from everyone together, and none while the work is switched off. The route also has `throttle:30,1`.
+  - One look at a time: `check()` holds the lock `office:fare-seo-check`. The timer's look does nothing when another one is running. A ring waits up to 20 seconds for it, then looks itself, so it reads what was asked a moment ago.
+  - The ERP keeps the address per key (`office:key ring <key> --url=...` there). The connect workflow sets it when `fare_seo` is ticked. A new ERP key has no address until then.
 - **A room per car:** each request is handed to the Marketing Manager in that car's OWN room, `Channels::fareSeo()` = `fareseo:<company>:<car>`. The room has no owner and no person can open it. The owner's chat is not used. The ERP's text sits inside an `<erp_car_data>` fence, labelled as data and not instructions, and the data cannot close the fence itself.
 - **Reduced tools in the room:** `Team::toolsFor()` gives him only the SEO system's READ tools plus `erp_fare_seo_draft`, which is bound to that room's company and car and sends only the SEO/GEO fields. There is no planning, website or IT request, owner question or colleague, and `RunAgent` adds no web search there. Other agents get no tools in a room.
 - **Retries:** each request (company:car:asked-at) is remembered per car as it is handed. If no draft came, it is handed again after 6 hours, while the ERP still lists it and no turn is still waiting, up to 3 tries. A re-ask in the ERP is a new request. The ERP lists the 20 newest and shows each request's age.
@@ -180,7 +184,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
   - Office: `php artisan office:fare-seo on|off|check`.
   - ERP: the office key must be allowed with `php artisan office:key fare-seo "AI office (office.wanaan-bh.com)"`.
   - Both at once: the "Connect the ERP and the SEO system" workflow's `fare_seo` input.
-- **Tests:** `FareSeoTest` (8).
+- **Tests:** `FareSeoTest` (14).
 
 ## Office notes: the timer moves off a machine that cannot connect (2026-12-22)
 

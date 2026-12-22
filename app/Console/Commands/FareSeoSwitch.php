@@ -31,7 +31,7 @@ class FareSeoSwitch extends Command
     private function turn(FareSeo $fareSeo, bool $on): int
     {
         $fareSeo->switchOn($on);
-        $this->info($on ? 'Rent Car Fares SEO: ON. The office checks the ERP for requests every '.FareSeo::CHECK_MINUTES.' minutes.' : 'Rent Car Fares SEO: off.');
+        $this->info($on ? 'Rent Car Fares SEO: ON. The office checks the ERP for requests every '.FareSeo::CHECK_MINUTES.' minutes, and at once when the ERP page rings.' : 'Rent Car Fares SEO: off.');
         if ($on && ! $fareSeo->isOn()) {
             $this->warn('Switched on, but not running yet: the ERP is not connected, or the Marketing Manager is paused.');
         }

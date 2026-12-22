@@ -13,6 +13,7 @@ use App\Office\Erp\ErpClient;
 use App\Office\Erp\FareSeo;
 use App\Office\Seo\SeoClient;
 use App\Office\Team;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -32,6 +33,9 @@ class FareSeoTest extends TestCase
     private array $requests = [];
 
     private int $draftStatus = 200;
+
+    /** Runs once while the ERP is answering a look, for what happens in the middle of one. */
+    private ?Closure $whileLooking = null;
 
     private FakeAgentModel $model;
 
@@ -53,7 +57,12 @@ class FareSeoTest extends TestCase
             'delivery_places' => [['en' => 'Airport', 'ar' => 'المطار']],
         ]];
         Http::fake([
-            'erp.test/api/office/v1/rental/fare-seo-requests' => fn () => Http::response(['data' => $this->requests]),
+            'erp.test/api/office/v1/rental/fare-seo-requests' => function () {
+                [$during, $this->whileLooking] = [$this->whileLooking, null];
+                $during?->__invoke();
+
+                return Http::response(['data' => $this->requests]);
+            },
             'erp.test/api/office/v1/rental/fare-cars/*/seo-draft' => fn () => $this->draftStatus === 200
                 ? Http::response(['status' => 'draft'])
                 : Http::response(['error' => 'This key may not write'], $this->draftStatus),
@@ -65,6 +74,12 @@ class FareSeoTest extends TestCase
     private function toolNames(string $agent, ?string $channel): array
     {
         return collect(app(Team::class)->toolsFor($agent, $channel))->pluck('name')->all();
+    }
+
+    /** How many times the office asked the ERP which cars are waiting. */
+    private function looksAtTheErp(): int
+    {
+        return Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'rental/fare-seo-requests'))->count();
     }
 
     public function test_nothing_happens_until_the_owner_switches_it_on(): void
@@ -171,6 +186,98 @@ class FareSeoTest extends TestCase
         $this->assertContains('erp_fare_seo_draft', $this->model->offeredTools);
         $this->assertSame(AgentRun::DONE, AgentRun::where('channel', Channels::fareSeo(7, 3))->sole()->status);
         $this->assertNull($chat->refresh()->claimed_at);
+    }
+
+    public function test_a_ring_from_the_erps_page_starts_the_look_and_his_turn_without_waiting_for_the_timer(): void
+    {
+        $this->artisan('office:fare-seo on')->assertSuccessful();
+        // The timer has just looked: it would not look again for ten minutes.
+        [$asked, $this->requests] = [$this->requests, []];
+        app(FareSeo::class)->check();
+        $this->requests = $asked;
+        $this->assertSame(0, app(FareSeo::class)->check());
+
+        // A chat turn left waiting is the timer's to pick up, never a ring's: anyone can ring.
+        $chat = AgentRun::create(['agent' => 'mkt', 'channel' => app(Channels::class)->privateWith('mkt'), 'status' => AgentRun::WAITING, 'heartbeat_at' => now()]);
+        $this->travel(2)->minutes();
+
+        // Whatever a ring carries is ignored: the cars come from the ERP's own list.
+        $this->post('/ring/fare-seo', ['company' => 99, 'car' => 42])->assertNoContent();
+
+        $car = AgentRun::where('channel', Channels::fareSeo(7, 3))->sole();
+        $this->assertSame(AgentRun::DONE, $car->status);
+        $this->assertSame(1, $this->model->calls);
+        $this->assertContains('erp_fare_seo_draft', $this->model->offeredTools);
+        $this->assertNull($chat->refresh()->claimed_at);
+    }
+
+    public function test_a_ring_gets_the_same_answer_and_does_nothing_while_the_work_is_switched_off(): void
+    {
+        // A turn handed before the work was switched off still waits in its car's room.
+        $left = AgentRun::create(['agent' => 'mkt', 'channel' => Channels::fareSeo(7, 3), 'status' => AgentRun::WAITING, 'heartbeat_at' => now()]);
+
+        $this->post('/ring/fare-seo')->assertNoContent();
+
+        Http::assertNothingSent();
+        $this->assertSame(0, $this->model->calls);
+        $this->assertNull($left->refresh()->claimed_at);
+    }
+
+    public function test_a_page_that_is_only_opened_does_not_ring(): void
+    {
+        $this->get('/ring/fare-seo')->assertMethodNotAllowed();
+    }
+
+    public function test_rings_are_answered_six_times_a_minute_at_most(): void
+    {
+        $this->artisan('office:fare-seo on')->assertSuccessful();
+        $this->requests = [];
+        $this->freezeTime();
+
+        foreach (range(1, 9) as $ring) {
+            $this->post('/ring/fare-seo')->assertNoContent();
+        }
+        $this->assertSame(6, $this->looksAtTheErp());
+
+        $this->travel(61)->seconds();
+        $this->post('/ring/fare-seo')->assertNoContent();
+        $this->assertSame(7, $this->looksAtTheErp(), 'A minute later a ring counts again.');
+    }
+
+    public function test_rings_are_answered_sixty_times_an_hour_at_most(): void
+    {
+        $this->artisan('office:fare-seo on')->assertSuccessful();
+        $this->requests = [];
+        $this->freezeTime();
+        foreach (range(1, 10) as $minute) {
+            foreach (range(1, 6) as $ring) {
+                $this->post('/ring/fare-seo')->assertNoContent();
+            }
+            $this->travel(61)->seconds();
+        }
+        $this->assertSame(60, $this->looksAtTheErp());
+
+        $this->post('/ring/fare-seo')->assertNoContent();
+        $this->assertSame(60, $this->looksAtTheErp(), 'The hour is used up.');
+
+        $this->travel(1)->hours();
+        $this->post('/ring/fare-seo')->assertNoContent();
+        $this->assertSame(61, $this->looksAtTheErp(), 'An hour later a ring counts again.');
+    }
+
+    public function test_a_look_that_finds_another_one_running_leaves_the_cars_to_it(): void
+    {
+        $this->artisan('office:fare-seo on')->assertSuccessful();
+        $second = null;
+        $this->whileLooking = function () use (&$second): void {
+            $second = app(FareSeo::class)->check(true);
+        };
+
+        $first = app(FareSeo::class)->check(true);
+
+        $this->assertSame([1, 0], [$first, $second]);
+        $this->assertSame(1, AgentRun::count());
+        $this->assertSame(1, $this->looksAtTheErp(), 'The second look did not even ask the ERP.');
     }
 
     public function test_the_tool_sends_only_that_cars_draft_and_only_seo_fields(): void

@@ -196,6 +196,17 @@ jobs:
           if [ "$DO_FARE_SEO" = "true" ]; then
             ERP=$(find_site 'erp.wanaan-bh.com') || { echo "ERP folder not found on this server account."; exit 1; }
             (cd "$ERP" && $PHP artisan office:key fare-seo "AI office (office.wanaan-bh.com)") || { echo "The ERP could not allow SEO drafts for the office key."; exit 1; }
+            # The ERP's page rings the office the moment someone asks, so the draft does not wait for the timer.
+            # An ERP from before that update has no such command: then the timer alone finds the request.
+            HELP=$(cd "$ERP" && $PHP artisan office:key --help 2>/dev/null || true)
+            case "$HELP" in
+              *--url*)
+                (cd "$ERP" && $PHP artisan office:key ring "AI office (office.wanaan-bh.com)" --url=https://office.wanaan-bh.com/ring/fare-seo) || { echo "The ERP could not save the address it rings the office at."; exit 1; }
+                ;;
+              *)
+                echo "This ERP cannot ring the office yet: the office finds requests with its timer."
+                ;;
+            esac
             (cd "$OFFICE" && $PHP artisan office:fare-seo on) || exit 1
           fi
 

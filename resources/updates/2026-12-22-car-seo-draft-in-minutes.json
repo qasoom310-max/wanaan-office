@@ -1,0 +1,21 @@
+{
+    "area": "office",
+    "title": "A car's SEO draft starts the moment someone asks in the ERP",
+    "points": [
+        "When someone in the ERP presses \"Generate with Marketing Manager\" on a car, the office is told at once and he starts writing straight away.",
+        "Before, the request waited for the office's 10-minute timer, so a draft could take half an hour. Now it usually reaches the ERP within a few minutes."
+    ],
+    "details": [
+        "The office used to find a car's SEO request only when its timer looked at the ERP, once every 10 minutes. A request made just after a look waited for the next one.",
+        "Now the ERP page tells the office the moment the button is pressed. The office looks at the ERP at once and the Marketing Manager starts on that car.",
+        "The message from the page says only \"someone just asked\". It carries no car, no name and no text: the office still reads the request from the ERP itself, as before.",
+        "If the message does not arrive, nothing is lost. The timer still looks every 10 minutes and finds the request.",
+        "Nothing else changes: he writes in the car's own room, his monthly budget still applies, and a person in the ERP approves the draft."
+    ],
+    "guide": [
+        "Nothing to do in the office: it works by itself.",
+        "In the ERP, open Rent Car Fares, open a car, press the SEO tab and press \"Generate with Marketing Manager\".",
+        "The car shows \"Waiting for the Marketing Manager\". The bell at the top of the ERP shows \"SEO draft ready\" when he has finished.",
+        "If no draft has come after one hour, the ERP says so on the car: press \"Ask again\" there."
+    ]
+}

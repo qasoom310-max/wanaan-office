@@ -2,6 +2,7 @@
 
 namespace App\Office\Erp;
 
+use App\Jobs\RunAgent;
 use App\Models\AgentRun;
 use App\Models\Message;
 use App\Models\Setting;
@@ -9,8 +10,11 @@ use App\Office\Channels;
 use App\Office\Spending;
 use App\Office\Team;
 use App\Office\Tools\AgentTool;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
@@ -27,6 +31,9 @@ use Throwable;
  * again after RETRY_HOURS while the ERP still lists it, up to MAX_ATTEMPTS times;
  * after that the ERP shows how long ago it was asked and someone can ask again
  * (a new request). Nothing is handed while his monthly budget is used up.
+ *
+ * The ERP's page also rings the office the moment someone asks ({@see self::answerRing()}),
+ * so the look and his turn start at once; the timer stays as the net under it.
  *
  * Off until the owner switches it on (office:fare-seo on): the ERP key must also be
  * allowed to write drafts there (office:key fare-seo on the ERP).
@@ -50,6 +57,14 @@ class FareSeo
 
     public const MAX_ATTEMPTS = 3;
 
+    /** Rings answered in a minute and in an hour, from everyone together. */
+    public const RINGS_A_MINUTE = 6;
+
+    public const RINGS_AN_HOUR = 60;
+
+    /** A ring waits this long for a look already running, then takes its own. */
+    private const RING_WAITS_SECONDS = 20;
+
     public function __construct(private ErpClient $erp, private Team $team, private Spending $spending) {}
 
     public function isOn(): bool
@@ -67,12 +82,64 @@ class FareSeo
      * Look for cars waiting for SEO and hand each to the Marketing Manager (again,
      * if an earlier hand-over brought no draft). Returns how many were handed.
      * Cheap: one GET per company, at most every CHECK_MINUTES unless forced.
+     *
+     * One look at a time: the timer and a ring may arrive together, and two looks at
+     * once would both find the same car not yet handed. A look that finds another one
+     * running does nothing, unless it is told to wait for it.
      */
-    public function check(bool $force = false): int
+    public function check(bool $force = false, int $waitSeconds = 0): int
     {
         if (! $this->isOn() || $this->spending->modeFor('mkt') === Spending::STOPPED) {
             return 0;
         }
+        // Longer than the slowest look: the ERP may take 30 seconds a company.
+        $lock = Cache::lock('office:fare-seo-check', 300);
+        try {
+            $lock->block($waitSeconds);
+        } catch (LockTimeoutException) {
+            return 0;
+        }
+        try {
+            return $this->look($force);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * The ERP's page says "someone just asked". Anyone can send that, so it only
+     * counts a few times a minute and can bring nothing forward but the look the
+     * timer would take anyway. Returns whether this ring is answered.
+     */
+    public function mayAnswerRing(): bool
+    {
+        if (! $this->isOn()) {
+            return false;
+        }
+        if (RateLimiter::tooManyAttempts('fare-seo-ring:minute', self::RINGS_A_MINUTE)
+            || RateLimiter::tooManyAttempts('fare-seo-ring:hour', self::RINGS_AN_HOUR)) {
+            return false;
+        }
+        RateLimiter::hit('fare-seo-ring:minute', 60);
+        RateLimiter::hit('fare-seo-ring:hour', 3600);
+
+        return true;
+    }
+
+    /**
+     * Answer a ring: look at the ERP now (after a look already running, so this one
+     * reads what was asked a moment ago) and let the Marketing Manager start on every
+     * car waiting in its room. Returns how many turns ran.
+     */
+    public function answerRing(): int
+    {
+        $this->check(true, self::RING_WAITS_SECONDS);
+
+        return RunAgent::resumeUnclaimed(Channels::FARE_SEO);
+    }
+
+    private function look(bool $force): int
+    {
         $last = Setting::read(self::CHECKED);
         if (! $force && $last !== null && now()->diffInMinutes($last, true) < self::CHECK_MINUTES) {
             return 0;
