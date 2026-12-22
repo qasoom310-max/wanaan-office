@@ -1,0 +1,19 @@
+{
+    "area": "office",
+    "title": "The office timer recovers by itself, and a car's SEO draft starts sooner",
+    "points": [
+        "When the office's 10-minute timer cannot reach the server, it now moves to another machine within a few minutes. Before, it could stay cut off for almost six hours.",
+        "When someone in the ERP asks the Marketing Manager for a car's SEO, he starts writing in the same round that finds the request, not one round later."
+    ],
+    "details": [
+        "The office's timer runs on GitHub's machines and reaches the server every 10 minutes. It sends the website emails, starts the routines and looks for work waiting in the ERP.",
+        "On 21 and 22 December some of those machines could not reach the server at all. Such a machine kept trying for its whole turn of almost six hours, so twice the office did nothing for that long unless someone had it open.",
+        "Now a machine that cannot connect three times in a row gives up after about four minutes and a new one takes over. If the server itself is down, each new machine waits a little longer, 10 minutes at most, so the server is not hammered.",
+        "A car's SEO request used to be found in one round and written in the next, 10 minutes later. Now the Marketing Manager writes it in the same round, so the draft reaches the ERP about 10 minutes sooner."
+    ],
+    "guide": [
+        "Nothing to do: it works by itself.",
+        "To check, open Settings and read \"Office timer\": it shows when the timer last ran. That should not be much more than 10 to 15 minutes ago.",
+        "My desk still shows a red line \"The office timer has stopped\" if it has not run for 45 minutes."
+    ]
+}

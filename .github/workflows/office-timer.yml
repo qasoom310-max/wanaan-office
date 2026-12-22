@@ -5,10 +5,20 @@ name: Office timer (every 10 minutes)
 # office every 10 minutes, then starts the next run itself. The schedule below is
 # only a safety net that restarts the chain if it ever breaks. Cancelling a run stops the
 # chain until the next hour. Prints counts only.
+#
+# Some of GitHub's machines cannot reach the server at all: on 2026-12-21 and 22 every
+# beat of two whole runs timed out while other machines got through, so the office did
+# nothing for almost six hours each time. A run that cannot connect three times in a row
+# now hands over to a new machine after about four minutes. If the server itself is
+# down, each new machine waits longer before it starts (10 minutes at most).
 on:
   schedule:
     - cron: '0 * * * *'
   workflow_dispatch:
+    inputs:
+      deaf_runs:
+        description: Runs in a row that could not reach the server (the timer sets this itself)
+        default: '0'
 
 concurrency:
   group: office-timer
@@ -32,6 +42,7 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -p ${{ secrets.SSH_PORT }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
       - name: Beat every 10 minutes
+        id: beat
         env:
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_TARGET: ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}
@@ -40,15 +51,56 @@ jobs:
           # beats too, from the moment it is installed.
         run: |
           end=$(( $(date +%s) + 340*60 ))
+          deaf=0     # beats in a row that could not connect
+          reached=0  # 1 once any beat got through
           while [ "$(date +%s)" -lt "$end" ]; do
             echo "--- beat $(date -u +%H:%M)Z"
+            code=0
             ssh -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15 "$SSH_TARGET" \
               "O=''; for K in \$HOME/offices/*/; do n=\$(basename \$K); grep -qs \"^OFFICE_PROFILE=\$n\$\" \${K}.env && O=\"\$O \$K\"; done; for d in $DEPLOY_PATH \$O; do (cd \$d && nohup $PHP_BIN artisan office:tick > storage/logs/tick.log 2>&1 < /dev/null &); done; sleep 20; for d in $DEPLOY_PATH \$O; do tail -2 \$d/storage/logs/tick.log 2>/dev/null; done" \
-              || echo "beat failed, trying again next round"
+              || code=$?
+            if [ "$code" -eq 255 ]; then
+              # 255 is ssh itself failing: this machine did not get through.
+              deaf=$(( deaf + 1 ))
+              echo "beat failed: no connection ($deaf in a row)"
+              if [ "$deaf" -ge 3 ]; then
+                echo "This machine cannot reach the server: handing over to a new one."
+                break
+              fi
+              sleep 60
+              continue
+            fi
+            deaf=0
+            reached=1
+            if [ "$code" -ne 0 ]; then echo "beat failed, trying again next round"; fi
             sleep 580
           done
+          echo "reached=$reached" >> "$GITHUB_OUTPUT"
       - name: Start the next run
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run office-timer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
+          REACHED: ${{ steps.beat.outputs.reached }}
+          DEAF_RUNS: ${{ inputs.deaf_runs }}
+        run: |
+          # A short plain number only: the count is used in arithmetic below.
+          case "$DEAF_RUNS" in ''|*[!0-9]*|?????*) DEAF_RUNS=0 ;; esac
+          # A machine that got through starts the count again.
+          if [ "$REACHED" = "1" ]; then next=0; else next=$(( 10#$DEAF_RUNS + 1 )); fi
+          # Several machines in a row could not connect: the server may really be down,
+          # so wait longer before each new one instead of hammering it.
+          if [ "$next" -gt 1 ]; then
+            wait=$(( (next - 1) * 120 ))
+            if [ "$wait" -gt 600 ]; then wait=600; fi
+            echo "No machine has reached the server $next times in a row: waiting ${wait}s before the next."
+            sleep "$wait"
+          fi
+          # The chain depends on this one call: try again if GitHub does not answer.
+          for try in 1 2 3 4 5; do
+            if gh workflow run office-timer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" -f deaf_runs="$next"; then
+              exit 0
+            fi
+            echo "Could not start the next run (try $try of 5)."
+            sleep 20
+          done
+          exit 1

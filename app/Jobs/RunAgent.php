@@ -183,14 +183,17 @@ class RunAgent implements ShouldQueue
 
     /**
      * Start turns nobody picked up (the web request that should have run them was cut
-     * off), oldest first, so a meeting carries on where it stopped.
+     * off), oldest first, so a meeting carries on where it stopped. A turn in a car's
+     * SEO room ({@see Channels::fareSeo()}) starts at once: no web request ever runs
+     * it, so the minute's grace would only make the ERP wait one more beat for its draft.
      */
     public static function resumeUnclaimed(): int
     {
         $started = 0;
         AgentRun::whereNull('claimed_at')
             ->whereIn('status', [AgentRun::WAITING, AgentRun::WORKING])
-            ->where('created_at', '<', now()->subMinute())
+            ->where(fn ($query) => $query->where('created_at', '<', now()->subMinute())
+                ->orWhere('channel', 'like', Channels::FARE_SEO.'%'))
             ->orderBy('id')
             ->each(function (AgentRun $run) use (&$started): void {
                 app()->call([new self($run), 'handle']);

@@ -158,6 +158,21 @@ class FareSeoTest extends TestCase
         $this->assertArrayNotHasKey('web_search', $this->model->lastLimits);
     }
 
+    public function test_his_turn_on_a_car_starts_in_the_beat_that_handed_it(): void
+    {
+        $this->artisan('office:fare-seo on')->assertSuccessful();
+        // A chat turn a web request is about to run keeps its minute of grace.
+        $chat = AgentRun::create(['agent' => 'mkt', 'channel' => app(Channels::class)->privateWith('mkt'), 'status' => AgentRun::WAITING, 'heartbeat_at' => now()]);
+
+        $this->assertSame(1, app(FareSeo::class)->check(true));
+        $this->assertSame(1, RunAgent::resumeUnclaimed(), 'The car is not left waiting for the next beat.');
+
+        $this->assertSame(1, $this->model->calls);
+        $this->assertContains('erp_fare_seo_draft', $this->model->offeredTools);
+        $this->assertSame(AgentRun::DONE, AgentRun::where('channel', Channels::fareSeo(7, 3))->sole()->status);
+        $this->assertNull($chat->refresh()->claimed_at);
+    }
+
     public function test_the_tool_sends_only_that_cars_draft_and_only_seo_fields(): void
     {
         $this->artisan('office:fare-seo on')->assertSuccessful();
