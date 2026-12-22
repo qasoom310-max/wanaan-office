@@ -59,6 +59,9 @@ class Channels
         return preg_match('/^mission:(\d+)$/', $channel, $match) === 1 ? (int) $match[1] : null;
     }
 
+    /** How every car's SEO room name starts. */
+    public const FARE_SEO = 'fareseo:';
+
     /**
      * The Marketing Manager's own work room for one Rent Car Fares car's SEO
      * ("fareseo:<company>:<car>"): kept apart from every chat, with a reduced tool
@@ -66,7 +69,7 @@ class Channels
      */
     public static function fareSeo(int $company, int $car): string
     {
-        return 'fareseo:'.$company.':'.$car;
+        return self::FARE_SEO.$company.':'.$car;
     }
 
     /** @return array{company: int, car: int}|null */

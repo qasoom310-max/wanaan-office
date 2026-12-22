@@ -170,7 +170,8 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 ## Office notes: Rent Car Fares SEO by the Marketing Manager (2026-12-06)
 
-- **What starts it:** someone in the ERP presses "Ask Marketing Manager for SEO" on a Rent Car Fares car. `App\Office\Erp\FareSeo::check()`, called from `office:tick`, reads `GET rental/fare-seo-requests` for every connected company. It does this at most every 10 minutes, handing over at most 5 per check, and never while his monthly budget is used up.
+- **What starts it:** someone in the ERP presses "Generate with Marketing Manager" on a Rent Car Fares car (the button was called "Ask Marketing Manager for SEO" until 2026-12-22). `App\Office\Erp\FareSeo::check()`, called from `office:tick`, reads `GET rental/fare-seo-requests` for every connected company. It does this at most every 10 minutes, handing over at most 5 per check, and never while his monthly budget is used up.
+- **Started in the same beat (2026-12-22):** `RunAgent::resumeUnclaimed()` gives a chat turn a minute of grace, because the web request that made it is about to run it. A turn in a car's room (`Channels::FARE_SEO`) has no web request, so it starts in the beat that handed it over. Nothing calls the office from the ERP: a request waits for the next beat, 10 minutes at most.
 - **A room per car:** each request is handed to the Marketing Manager in that car's OWN room, `Channels::fareSeo()` = `fareseo:<company>:<car>`. The room has no owner and no person can open it. The owner's chat is not used. The ERP's text sits inside an `<erp_car_data>` fence, labelled as data and not instructions, and the data cannot close the fence itself.
 - **Reduced tools in the room:** `Team::toolsFor()` gives him only the SEO system's READ tools plus `erp_fare_seo_draft`, which is bound to that room's company and car and sends only the SEO/GEO fields. There is no planning, website or IT request, owner question or colleague, and `RunAgent` adds no web search there. Other agents get no tools in a room.
 - **Retries:** each request (company:car:asked-at) is remembered per car as it is handed. If no draft came, it is handed again after 6 hours, while the ERP still lists it and no turn is still waiting, up to 3 tries. A re-ask in the ERP is a new request. The ERP lists the 20 newest and shows each request's age.
@@ -179,4 +180,12 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
   - Office: `php artisan office:fare-seo on|off|check`.
   - ERP: the office key must be allowed with `php artisan office:key fare-seo "AI office (office.wanaan-bh.com)"`.
   - Both at once: the "Connect the ERP and the SEO system" workflow's `fare_seo` input.
-- **Tests:** `FareSeoTest` (7).
+- **Tests:** `FareSeoTest` (8).
+
+## Office notes: the timer moves off a machine that cannot connect (2026-12-22)
+
+- **What went wrong:** the timer (`.github/workflows/office-timer.yml`) is one GitHub run that beats the office every 10 minutes for about 5h40m. On 2026-12-21 and 22 two whole runs landed on machines that could not reach the server, so the office did nothing for almost six hours each time unless someone had it open (`KickOfficeTimer`).
+- **Now:** ssh's own failure (exit code 255) three times in a row ends the run after about four minutes and the next run starts on a new machine. A failure of the office command itself is not counted: that machine did connect.
+- **Slowing down:** the `deaf_runs` input counts the runs in a row that never got through. From the second one, each waits longer before starting the next (2 minutes more each time, 10 at most), so a server that is really down is not hammered. A run that got through sets it back to 0. The input is cleaned to a short plain number before it is used.
+- **The chain:** starting the next run is tried up to 5 times, because the chain depends on that one call.
+- **Checking it:** a run that is still going after about six minutes did get through. The logs of a run can be read only after it ends.
