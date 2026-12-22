@@ -12,8 +12,12 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
-        // Claude's connector (/mcp and its sign-in): outside the web group, no session or CSRF.
-        then: fn () => Route::group([], __DIR__.'/../routes/mcp.php'),
+        // Claude's connector (/mcp and its sign-in) and what the ERP's pages call:
+        // outside the web group, no session or CSRF.
+        then: function (): void {
+            Route::group([], __DIR__.'/../routes/mcp.php');
+            Route::group([], __DIR__.'/../routes/erp.php');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // The office's own timer while someone has it open (see KickOfficeTimer).
