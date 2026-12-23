@@ -197,6 +197,22 @@ class ConnectionsTest extends TestCase
         $this->assertTrue($sent('searches', ['days' => 28, 'limit' => 100]), 'Without a country he asks as before.');
     }
 
+    public function test_he_proposes_a_keyword_in_his_own_name_and_reads_a_refusal(): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Setting::write(SeoClient::WRITE_PROJECT, '1');
+        Http::fakeSequence('seo.test/api/office/v1/projects/1/keyword-proposals')
+            ->push(['id' => 4, 'status' => 'waiting'], 201)
+            ->push(['error' => 'The owner said no to “cheap taxi” on Dec 20, 2026: We do not run taxis.'], 409);
+        $propose = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name')['seo_propose_keyword'];
+
+        $this->assertStringContainsString('"status":"waiting"', ($propose->run)(['project_id' => 1, 'keyword' => 'bahrain to riyadh private car', 'language' => 'en', 'country' => 'sau', 'reason' => 'Shown 640 times at place 9.']));
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST' && $request->data() == ['keyword' => 'bahrain to riyadh private car', 'language' => 'en', 'country' => 'sau', 'reason' => 'Shown 640 times at place 9.', 'by' => 'Marketing Manager']);
+        $this->assertStringContainsString('We do not run taxis', ($propose->run)(['project_id' => 1, 'keyword' => 'cheap taxi', 'language' => 'en', 'reason' => 'Many searches.']));
+        $this->assertNotContains('seo_propose_keyword', $this->toolNames('txt'), 'Writers do not propose keywords.');
+    }
+
     public function test_the_marketing_manager_reads_his_playbook(): void
     {
         $text = app(Instructions::class)->agent('mkt', Message::EVERYONE);

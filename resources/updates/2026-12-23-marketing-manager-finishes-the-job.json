@@ -6,6 +6,7 @@
         "He says \"unknown\" when a place in Google could not be read, instead of \"not in the top 100\".",
         "He can see Google by country: how many people in Bahrain, Saudi Arabia, Kuwait, UAE, Qatar and Oman saw and clicked the website, week by week, and what they searched.",
         "Every Sunday he proposes five websites that could link to us, each with a ready message. Nothing is sent without your yes.",
+        "He can propose a keyword to work on. It waits for your yes or no on the SEO system's Keyword plans page.",
         "The Trend Researcher can now open and read a website, not only search for it."
     ],
     "details": [
@@ -19,6 +20,7 @@
     "guide": [
         "Open the Marketing Manager's chat and ask, for example: \"Why did the Bahrain to Riyadh bus page lose visitors? Compare it with before and with last year.\"",
         "On Sunday, read his plan in the managers room. The five websites are at the end, and the question about them is on the Questions page.",
-        "Answer yes or no for each website. A person in the team sends the messages you approve."
+        "Answer yes or no for each website. A person in the team sends the messages you approve.",
+        "For a keyword he proposes: open the SEO system, your website, Keyword plans. Press \"Yes, find the routes\" or \"Not now\". The cost is next to the button."
     ]
 }
