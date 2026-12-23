@@ -1,0 +1,20 @@
+{
+    "area": "agents",
+    "title": "Web pages open again when one agent asks another to read them",
+    "points": [
+        "The Trend Researcher lost every page he opened when a colleague gave him five or more addresses. This is fixed.",
+        "He now opens each page by itself, so a page that fails never loses the pages he already read.",
+        "He is told his limit: 10 pages in one answer, and a page that fails counts."
+    ],
+    "details": [
+        "Before, he opened pages through a small program he wrote on the spot. When that program read the result the wrong way, it used up all 10 allowed pages without keeping any. The limit then stopped the program and he reported \"not checked\" for every website.",
+        "This is why the Marketing Manager's list of websites that could link to us came back empty on 23 December.",
+        "Now every page is opened directly, one after the other. If the limit is reached, he keeps what he read and says which pages are left.",
+        "The same applies to every agent who may open web pages.",
+        "A page now costs a little more to read, because he reads it himself instead of through the program: at most about 3 cents a page."
+    ],
+    "guide": [
+        "Open the Marketing Manager's chat.",
+        "Ask: \"Ask the Trend Researcher to open these pages and tell me the contact on each\", and paste up to 10 addresses."
+    ]
+}

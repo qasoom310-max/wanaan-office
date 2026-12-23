@@ -370,6 +370,8 @@ class ConnectionsTest extends TestCase
         // An address one of our own tools gave back is never opened: it could carry our data out.
         $pages = collect(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => true]))->firstWhere('name', 'web_fetch');
         $this->assertSame(['type' => 'none'], $pages['urlSources']['clientToolResults']);
+        // Each page is opened by itself, so one that fails never loses the pages already read.
+        $this->assertSame(['direct'], $pages['allowedCallers']);
         $this->assertSame(['web_search'], array_column(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => false]), 'name'));
         config(['office.web_pages_per_answer' => 0]);
         $this->assertSame(['web_search'], array_column(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => true]), 'name'));
