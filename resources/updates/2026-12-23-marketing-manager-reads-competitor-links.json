@@ -1,0 +1,20 @@
+{
+    "area": "agents",
+    "title": "The Marketing Manager can read who links to our competitors, without waiting",
+    "points": [
+        "He can now start the reading of who links to each competitor himself.",
+        "Before, it ran only on the first night of each month, so he had to ask Mohmd to start it by hand.",
+        "It costs about 6 cents a competitor, from his monthly research budget."
+    ],
+    "details": [
+        "The SEO system looks at who links to each competitor once a month, in the night. A competitor added in the middle of the month had no list until the next month, and his report said \"not yet\".",
+        "Now he reads them when he needs them: all the competitors that were not read in the last 7 days, or one he names.",
+        "A competitor read in the last 7 days is not paid for again, because links change slowly.",
+        "If his budget for the month is used up, he is told so and nothing is bought.",
+        "His permanent rules now say he must not ask a person to press a button he can press himself."
+    ],
+    "guide": [
+        "Open the Marketing Manager's chat.",
+        "Ask: \"Read who links to our competitors now, then tell me the best websites to approach.\""
+    ]
+}
