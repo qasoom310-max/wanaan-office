@@ -1,0 +1,26 @@
+{
+    "area": "agents",
+    "title": "The Marketing Manager can fetch new facts himself, and pay for them",
+    "points": [
+        "He can now get fresh facts from the SEO system on his own, without waiting for you to press a button there.",
+        "He can read what Google's top pages say for a search, judge a list of websites, look at one website in depth, and find who writes our name.",
+        "The paid ones come out of his monthly research budget. The budget itself did not change."
+    ],
+    "details": [
+        "Until now he could look up a search, search ideas, a website's searches and who links. For anything else he had to work from what was already in the SEO system, or tell you he did not know.",
+        "Reading Google's top pages: for one search, he sees how long the top pages are, what they cover and the questions people ask. If he names one of our pages, he also gets what our page is missing next to them.",
+        "Judging websites: he sends up to 30 websites at once and gets how strong each one is and how many visits it gets from Google. This is for sorting websites before anyone is asked for a link.",
+        "One website in depth: its searches, its visits, its links and its spam score.",
+        "Who writes our name: the pages that mention us. A page that names us without a link is the easiest link to ask for.",
+        "Two more are free: having our own website read again after changes went live, and measuring its speed again.",
+        "What he fetched a short while ago is handed back without paying again. Everything he buys is listed on the SEO system's \"AI office activity\" page, with what it cost.",
+        "When the month's budget is used up he is told so and buys nothing more until the 1st. To give him more, tell Claude the new monthly amount.",
+        "What stays yours: the SEO system's own AI reports, deleting anything, settings, and every decision about links. He still contacts nobody."
+    ],
+    "guide": [
+        "Open the Marketing Manager's chat.",
+        "Ask for something fresh, for example: \"Read Google's top pages for limousine bahrain and tell me what our page is missing.\"",
+        "Or: \"Judge these websites before we ask them for a link\", followed by the list.",
+        "To see what he spent, ask him: \"How much of the research budget is left this month?\""
+    ]
+}
