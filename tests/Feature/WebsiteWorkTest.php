@@ -780,12 +780,41 @@ class WebsiteWorkTest extends TestCase
 
     public function test_seo_requests_do_not_use_up_the_marketing_managers_own_open_requests(): void
     {
-        foreach (range(1, WebsiteTools::OPEN_PER_MANAGER) as $i) {
+        foreach (range(1, WebsiteTools::openLimit(manager: true)) as $i) {
             WebJob::create(['agent' => 'mkt', 'title' => "SEO {$i}", 'details' => 'x', 'seo_key' => "check:{$i}", 'seo_project' => 1]);
         }
 
         $answer = ($this->tool('mkt', 'office_request_website')->run)(['title' => 'New page text', 'details' => 'Change the intro.']);
 
         $this->assertStringStartsWith('Sent to the IT Manager', $answer);
+    }
+
+    public function test_a_manager_may_have_20_requests_open_and_an_employee_5(): void
+    {
+        foreach (['mkt' => 20, 'txt' => 5] as $agent => $limit) {
+            $ask = fn (string $title): string => ($this->tool($agent, 'office_request_website')->run)(['title' => $title, 'details' => 'Change the intro.']);
+            $first = WebJob::create(['agent' => $agent, 'title' => "{$agent} oldest", 'details' => 'x', 'status' => 'mohmd']);
+            foreach (range(2, $limit - 1) as $i) {
+                WebJob::create(['agent' => $agent, 'title' => "{$agent} {$i}", 'details' => 'x']);
+            }
+
+            $this->assertStringStartsWith('Sent to the IT Manager', $ask("{$agent} last one that fits"));
+            $refused = $ask("{$agent} one too many");
+            $this->assertStringStartsWith("Not asked: you have {$limit} open website requests; finish or drop one first.", $refused);
+            $this->assertStringContainsString("#{$first->id} {$agent} oldest (With Mohmd)", $refused);
+
+            $first->update(['status' => 'done', 'finished_at' => now()]);
+            $this->assertStringStartsWith('Sent to the IT Manager', $ask("{$agent} after one is done"));
+        }
+    }
+
+    public function test_the_request_list_shows_every_open_request_before_the_newest_finished_ones(): void
+    {
+        $open = collect(range(1, 12))->map(fn (int $i): int => WebJob::create(['agent' => 'mkt', 'title' => "Open {$i}", 'details' => 'x'])->id);
+        $done = collect(range(1, 12))->map(fn (int $i): int => WebJob::create(['agent' => 'mkt', 'title' => "Done {$i}", 'details' => 'x', 'status' => 'done', 'finished_at' => now()])->id);
+
+        $listed = array_column(json_decode(($this->tool('mkt', 'office_website_requests')->run)([]), true), 'id');
+
+        $this->assertSame([...$open->all(), ...$done->reverse()->take(10)->values()->all()], $listed);
     }
 }

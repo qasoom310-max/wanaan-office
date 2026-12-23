@@ -19,12 +19,6 @@ use Closure;
  */
 class WebsiteTools
 {
-    /** Open requests one agent may have at once. */
-    public const OPEN_PER_AGENT = 5;
-
-    /** Managers plan two weeks of website work at once (the Marketing Manager), so they get more. */
-    public const OPEN_PER_MANAGER = 10;
-
     /** The kinds of item the website plugin works with (rbfw_item: the rental car pages). */
     private const TYPES = ['page', 'post', 'product', 'rbfw_item'];
 
@@ -35,6 +29,12 @@ class WebsiteTools
     private const READ_LIMIT = 30000;
 
     public function __construct(private WordPressClient $wp, private WebsiteWork $work, private Team $team, private PageShot $shots) {}
+
+    /** Website requests one agent may have open at once (config: website_requests_open). */
+    public static function openLimit(bool $manager): int
+    {
+        return (int) config('office.website_requests_open.'.($manager ? 'manager' : 'agent'));
+    }
 
     /** @return list<AgentTool> */
     public function reading(): array
@@ -429,10 +429,11 @@ class WebsiteTools
                     if ($title === '' || $details === '') {
                         return 'Not asked: give a title and the details.';
                     }
-                    $open = config("office.agents.{$agent}.manager") ? self::OPEN_PER_MANAGER : self::OPEN_PER_AGENT;
                     // The Monday SEO requests are filed in the Marketing Manager's name but do not use up his own.
-                    if (WebJob::where('agent', $agent)->whereNull('seo_key')->whereIn('status', WebJob::OPEN)->count() >= $open) {
-                        return 'Not asked: you already have '.$open.' website requests open. Wait for them first (office_website_requests).';
+                    $open = WebJob::where('agent', $agent)->whereNull('seo_key')->whereIn('status', WebJob::OPEN)->oldest('id')->get();
+                    if ($open->count() >= self::openLimit((bool) config("office.agents.{$agent}.manager"))) {
+                        return 'Not asked: you have '.$open->count().' open website requests; finish or drop one first. Your oldest: '
+                            .$open->take(5)->map(fn (WebJob $job): string => '#'.$job->id.' '.$job->title.' ('.(WebJob::STATUSES[$job->status] ?? $job->status).')')->implode('; ').'.';
                     }
                     if (WebJob::where('agent', $agent)->where('title', $title)->whereIn('status', WebJob::OPEN)->exists()) {
                         return 'Not asked: you already have this request open.';
@@ -442,10 +443,12 @@ class WebsiteTools
 
                     return 'Sent to the IT Manager as website request #'.$job->id.'. He does it or refuses it with a reason.';
                 }),
-            new AgentTool('office_website_requests', 'Your website requests to the IT Manager and where each one is.',
+            new AgentTool('office_website_requests', 'Your website requests to the IT Manager and where each one is: every open one, oldest first, then your 10 newest finished ones.',
                 ['type' => 'object', 'properties' => new \stdClass],
                 fn (): string => 'Checking my website requests',
-                fn (): string => $this->json(WebJob::where('agent', $agent)->latest('id')->limit(20)->get()->map(fn (WebJob $job): array => [
+                fn (): string => $this->json(WebJob::where('agent', $agent)->whereIn('status', WebJob::OPEN)->oldest('id')->get()->concat(
+                    WebJob::where('agent', $agent)->whereNotIn('status', WebJob::OPEN)->latest('id')->limit(10)->get(),
+                )->map(fn (WebJob $job): array => [
                     'id' => $job->id, 'title' => $job->title, 'status' => WebJob::STATUSES[$job->status] ?? $job->status,
                     'it_reason' => $job->it_reason, 'result' => $job->result,
                 ])->all())),
