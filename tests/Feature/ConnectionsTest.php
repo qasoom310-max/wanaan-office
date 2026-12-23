@@ -176,6 +176,27 @@ class ConnectionsTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/links') && $request->data() === ['of' => 'competitors', 'competitor' => 'rival.example']);
     }
 
+    public function test_he_reads_google_for_one_country_and_for_each(): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Http::fake(['seo.test/api/office/v1/projects/1/*' => Http::response(['data' => [['country' => 'Saudi Arabia', 'clicks' => 20]]])]);
+        $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
+        $sent = fn (string $path, array $query): bool => Http::recorded(fn (Request $request): bool => str_contains($request->url(), "/projects/1/{$path}") && $request->data() == $query)->isNotEmpty();
+
+        $this->assertStringContainsString('"clicks":20', ($mkt['seo_countries']->run)(['project_id' => 1, 'weeks' => 8]));
+        ($mkt['seo_searches']->run)(['project_id' => 1, 'country' => 'sau']);
+        ($mkt['seo_google']->run)(['project_id' => 1, 'country' => 'kwt']);
+        ($mkt['seo_compare']->run)(['project_id' => 1, 'country' => 'are']);
+        ($mkt['seo_searches']->run)(['project_id' => 1]);
+
+        $this->assertTrue($sent('countries', ['weeks' => 8]));
+        $this->assertTrue($sent('searches', ['country' => 'sau', 'days' => 28, 'limit' => 100]));
+        $this->assertTrue($sent('google', ['limit' => 100, 'country' => 'kwt']));
+        $this->assertTrue($sent('changes', ['country' => 'are', 'limit' => 50]));
+        $this->assertTrue($sent('searches', ['days' => 28, 'limit' => 100]), 'Without a country he asks as before.');
+    }
+
     public function test_the_marketing_manager_reads_his_playbook(): void
     {
         $text = app(Instructions::class)->agent('mkt', Message::EVERYONE);

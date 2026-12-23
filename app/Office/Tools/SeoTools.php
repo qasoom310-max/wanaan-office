@@ -30,6 +30,7 @@ class SeoTools
     public function all(): array
     {
         $project = ['type' => 'integer', 'description' => 'The project (website) id, from seo_projects.'];
+        $country = ['type' => 'string', 'enum' => ['bhr', 'sau', 'kwt', 'are', 'qat', 'omn'], 'description' => 'Only people searching from this country: Bahrain, Saudi Arabia, Kuwait, UAE, Qatar or Oman. Leave out for all countries.'];
         $byProject = fn (string $what): array => ['type' => 'object', 'properties' => ['project_id' => $project], 'required' => ['project_id']];
         $read = fn (string $path): \Closure => fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/'.$path));
 
@@ -66,27 +67,32 @@ class SeoTools
                 fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/history', ['kind' => $in['kind'] ?? 'search', 'limit' => 60]))),
             new AgentTool('seo_recommendations', 'The SEO system\'s Recommendations page: what to do next for a website, most important first, who it is for and how much work it is.',
                 $byProject('recommendations'), fn (): string => 'Opening the SEO system: recommendations', $read('recommendations')),
-            new AgentTool('seo_google', 'Google\'s own numbers per page for the last 28 days, from the website\'s Search Console and Analytics: clicks, times shown, average position, visits from Google search, key events and the "interest" event (e.g. WhatsApp clicks). Busiest pages first. Use it before deciding which page owns a search, before any merge, and for the weekly report.',
-                ['type' => 'object', 'properties' => ['project_id' => $project, 'limit' => ['type' => 'integer', 'description' => 'How many pages, up to 500 (default 100).']], 'required' => ['project_id']],
+            new AgentTool('seo_google', 'Google\'s own numbers per page for the last 28 days, from the website\'s Search Console and Analytics: clicks, times shown, average position, visits from Google search, key events and the "interest" event (e.g. WhatsApp clicks). Busiest pages first. With a country: only what people there saw and clicked in Google, without the visits and events, which are counted for all countries together. Use it before deciding which page owns a search, before any merge, and for the weekly report.',
+                ['type' => 'object', 'properties' => ['project_id' => $project, 'country' => $country, 'limit' => ['type' => 'integer', 'description' => 'How many pages, up to 500 (default 100).']], 'required' => ['project_id']],
                 fn (): string => 'Opening Google numbers per page',
-                fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/google', ['limit' => min(500, max(1, (int) ($in['limit'] ?? 100)))]))),
-            new AgentTool('seo_searches', 'The searches people typed in Google before finding the website (Search Console): clicks, times shown, click rate and position, for the whole site or ONE page (give its full URL), over 7–90 days. Use it to confirm a keyword before working on it and to see which searches a page already gets.',
-                ['type' => 'object', 'properties' => ['project_id' => $project, 'page' => ['type' => 'string', 'description' => 'Full page URL to limit to one page; leave out for the whole site.'], 'days' => ['type' => 'integer', 'description' => '7 to 90 (default 28).'], 'limit' => ['type' => 'integer', 'description' => 'Up to 500 (default 100).']], 'required' => ['project_id']],
+                fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/google', ['limit' => min(500, max(1, (int) ($in['limit'] ?? 100))), 'country' => $in['country'] ?? null]))),
+            new AgentTool('seo_searches', 'The searches people typed in Google before finding the website (Search Console): clicks, times shown, click rate and position, for the whole site or ONE page (give its full URL), over 7–90 days. With a country you also get that country\'s total, and in unnamed how much of it Google counts without telling the search. Use it to confirm a keyword before working on it and to see which searches a page already gets.',
+                ['type' => 'object', 'properties' => ['project_id' => $project, 'country' => $country, 'page' => ['type' => 'string', 'description' => 'Full page URL to limit to one page; leave out for the whole site.'], 'days' => ['type' => 'integer', 'description' => '7 to 90 (default 28).'], 'limit' => ['type' => 'integer', 'description' => 'Up to 500 (default 100).']], 'required' => ['project_id']],
                 fn (array $in): string => 'Opening Google searches'.(isset($in['page']) ? ' for one page' : ''),
-                fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/searches', array_filter(['page' => $in['page'] ?? null, 'days' => $in['days'] ?? 28, 'limit' => min(500, max(1, (int) ($in['limit'] ?? 100)))], fn ($v): bool => $v !== null)))),
+                fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/searches', array_filter(['page' => $in['page'] ?? null, 'country' => $in['country'] ?? null, 'days' => $in['days'] ?? 28, 'limit' => min(500, max(1, (int) ($in['limit'] ?? 100)))], fn ($v): bool => $v !== null)))),
+            new AgentTool('seo_countries', 'How often people in each country saw and clicked the website in Google (Search Console, free): Bahrain, Saudi Arabia, Kuwait, UAE, Qatar, Oman, the others together, and all, for the last 7–90 days, and week by week (Sunday to Saturday, newest first). A week with fewer than 7 days is not complete: Google is about 3 days behind, so never call it a fall. Use it to see where demand grows before you plan pages for a country; then open that country\'s searches with seo_searches.',
+                ['type' => 'object', 'properties' => ['project_id' => $project, 'days' => ['type' => 'integer', 'description' => '7 to 90 (default 28).'], 'weeks' => ['type' => 'integer', 'description' => 'Weeks of history, up to 70 (default 12).']], 'required' => ['project_id']],
+                fn (): string => 'Opening Google numbers by country',
+                fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/countries', ['days' => $in['days'] ?? null, 'weeks' => $in['weeks'] ?? null]))),
             new AgentTool('seo_compare', 'What went up and down in Google (Search Console, free): the last complete days next to as many days just before them, or the same days last year. Without page or search: the whole website, by search or by page. With page (its full address): the searches of that page, so you see which ones it lost. With search (the exact words): the pages of ours that showed for it, so you see when another page of ours took it over. Biggest change first. Read a fall like this: shown less at the same place = fewer people searched (look at last_year for the season); a worse place = we lost ground; same place, shown as often, fewer clicks = our title, or what Google puts around it. unnamed_clicks are clicks Google counts without naming the search: say so when they are most of the change. Use it before you explain any fall, and name both periods.',
                 ['type' => 'object', 'properties' => [
                     'project_id' => $project,
                     'by' => ['type' => 'string', 'enum' => ['search', 'page'], 'description' => 'For the whole website: list searches (default) or pages.'],
                     'page' => ['type' => 'string', 'description' => 'Full page address: its searches.'],
                     'search' => ['type' => 'string', 'description' => 'One search, exactly as people type it: our pages that showed for it.'],
+                    'country' => $country,
                     'against' => ['type' => 'string', 'enum' => ['before', 'last_year'], 'description' => 'before (default): the days just before. last_year: the same days last year.'],
                     'days' => ['type' => 'integer', 'description' => 'Length of each period, 7 to 90 (default 28).'],
                     'limit' => ['type' => 'integer', 'description' => 'Rows, up to 200 (default 50).'],
                 ], 'required' => ['project_id']],
                 fn (array $in): string => 'Comparing Google now with '.(($in['against'] ?? '') === 'last_year' ? 'last year' : 'before'),
                 fn (array $in): string => $this->json($this->seo->get('projects/'.(int) $in['project_id'].'/changes', [
-                    'by' => $in['by'] ?? null, 'page' => $in['page'] ?? null, 'search' => $in['search'] ?? null, 'against' => $in['against'] ?? null,
+                    'by' => $in['by'] ?? null, 'page' => $in['page'] ?? null, 'search' => $in['search'] ?? null, 'country' => $in['country'] ?? null, 'against' => $in['against'] ?? null,
                     'days' => $in['days'] ?? null, 'limit' => min(200, max(1, (int) ($in['limit'] ?? 50))),
                 ]))),
             new AgentTool('seo_advice', 'The SEO adviser\'s most recent report for a website, including Google updates that matter.',
