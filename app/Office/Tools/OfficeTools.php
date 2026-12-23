@@ -372,20 +372,25 @@ class OfficeTools
      */
     public function closeOwnRequest(string $agent): AgentTool
     {
-        return new AgentTool('office_close_it_request', 'Close one of YOUR OWN requests on the IT board when it should not be built any more. already_have_it: what it asked for exists now (a duplicate of something built). no_longer_needed: the need is gone. Either way it moves to "Not now" with your reason, and the owner can bring it back with one press. Give its id from office_it_board and the reason in one or two short sentences: what you have now, or why the need is gone. The reason shows on the board, so nobody builds it. Do this yourself: never ask the owner or Mohmd to close your own request. You cannot close a colleague\'s request, and never close work that is still needed.',
+        return new AgentTool('office_close_it_request', 'Close one of YOUR OWN requests on the IT board when it should not be built any more. already_have_it: what it asked for exists now (a duplicate of something built). no_longer_needed: the need is gone. Either way it moves to "Not now" with your reason, and the owner can bring it back with one press. Call it with no id first to get the list of your own open requests with their ids; then give the id and the reason in one or two short sentences: what you have now, or why the need is gone. The reason shows on the board, so nobody builds it. Do this yourself: never ask the owner or Mohmd to close your own request. You cannot close a colleague\'s request, and never close work that is still needed.',
             ['type' => 'object', 'properties' => [
-                'id' => ['type' => 'integer', 'description' => 'The request id, from office_it_board.'],
+                'id' => ['type' => 'integer', 'description' => 'The request id. Leave out to get the list of your own open requests with their ids.'],
                 'because' => ['type' => 'string', 'enum' => ['already_have_it', 'no_longer_needed']],
                 'reason' => ['type' => 'string', 'description' => 'One or two short sentences, shown on the board.'],
-            ], 'required' => ['id', 'because', 'reason']],
-            fn (): string => 'Closing my own request on the IT board',
+            ]],
+            fn (array $in): string => isset($in['id']) ? 'Closing my own request on the IT board' : 'Looking at my own requests on the IT board',
             function (array $in) use ($agent): string {
                 $idea = Idea::find((int) ($in['id'] ?? 0));
                 $reason = trim((string) preg_replace('/\s+/u', ' ', (string) ($in['reason'] ?? '')));
                 $have = ($in['because'] ?? null) === 'already_have_it';
 
                 if ($idea === null) {
-                    return 'Not closed: there is no request with that id. Look at office_it_board.';
+                    $own = Idea::where('agent', $agent)->whereNotIn('status', ['done', 'later'])->orderBy('id')->get()
+                        ->map(fn (Idea $own): string => '- id '.$own->id.': "'.$own->title.'" ('.(Idea::STATUSES[$own->status] ?? $own->status).')');
+
+                    return $own->isEmpty()
+                        ? 'You have no open request on the IT board.'
+                        : (isset($in['id']) ? 'There is no request with that id. ' : '')."Your open requests on the IT board:\n".$own->implode("\n")."\nCall again with the id, because and reason of the one to close.";
                 }
                 if ($idea->agent !== $agent) {
                     return 'Not closed: that request was asked by '.($this->team->exists($idea->agent) ? 'the '.$this->team->label($idea->agent) : 'someone else').', not by you. Tell them in the chat if you think it is not needed.';

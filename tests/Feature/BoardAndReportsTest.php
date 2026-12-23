@@ -97,6 +97,12 @@ class BoardAndReportsTest extends TestCase
         $colleagues = Idea::create(['agent' => 'limo', 'title' => 'GPS tracker in every car', 'why' => 'Real route costs.', 'size' => 'Large', 'status' => 'ready']);
         $close = collect(app(Team::class)->toolsFor('mkt'))->firstWhere('name', 'office_close_it_request');
 
+        // With no id he is given his own open requests, so he never needs someone to look one up for him.
+        $list = ($close->run)([]);
+        $this->assertStringContainsString('id '.$built->id.': "Backlink data for competitors" (Being built)', $list);
+        $this->assertStringContainsString('id '.$waiting->id.':', $list);
+        $this->assertStringNotContainsString('GPS tracker', $list);
+
         $this->assertStringContainsString('not by you', ($close->run)(['id' => $colleagues->id, 'because' => 'already_have_it', 'reason' => 'I think this one is not needed any more.']));
         $this->assertStringContainsString('give the reason', ($close->run)(['id' => $built->id, 'because' => 'already_have_it', 'reason' => 'dup']));
         $this->assertSame(['building', 'ready'], [$built->fresh()->status, $colleagues->fresh()->status]);
