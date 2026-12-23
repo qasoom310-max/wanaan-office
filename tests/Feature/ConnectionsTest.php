@@ -142,7 +142,7 @@ class ConnectionsTest extends TestCase
             'seo.test/api/office/v1/projects/1/research/website' => Http::response(['error' => 'The SEO system hit an error while researching. What was bought so far is counted.'], 500),
         ]);
 
-        $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_who_links', 'seo_track_searches', 'seo_top_pages', 'seo_judge_websites', 'seo_website_overview', 'seo_mentions', 'seo_read_again'];
+        $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_who_links', 'seo_track_searches', 'seo_top_pages', 'seo_judge_websites', 'seo_website_overview', 'seo_mentions', 'seo_competitor_links_now', 'seo_read_again'];
         $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
         foreach ($research as $tool) {
             $this->assertTrue($mkt->has($tool), $tool);
@@ -166,6 +166,7 @@ class ConnectionsTest extends TestCase
             'seo.test/api/office/v1/projects/1/research/websites' => Http::response(['data' => [['website' => 'guide.example', 'strength' => 300]], 'cost_usd' => 0.04]),
             'seo.test/api/office/v1/projects/1/research/website-overview' => Http::response(['error' => 'Not enough research budget left this month: $29.99 of $30.00 spent.'], 402),
             'seo.test/api/office/v1/projects/1/research/mentions' => Http::response(['data' => [['website' => 'blog.example', 'links_to_us' => null]]]),
+            'seo.test/api/office/v1/projects/1/research/competitor-links' => Http::response(['looked_now' => [['name' => 'Rival Cars', 'linking_websites' => 212]], 'cost_usd' => 0.06]),
             'seo.test/api/office/v1/projects/1/research/again' => Http::response(['error' => 'The website was read 2 hours ago. It is read again at most once every 6 hours.'], 422),
         ]);
         $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
@@ -179,6 +180,8 @@ class ConnectionsTest extends TestCase
         $this->assertStringContainsString('Not enough research budget', ($mkt['seo_website_overview']->run)(['website' => 'guide.example']));
         $this->assertStringContainsString('blog.example', ($mkt['seo_mentions']->run)([]));
         $this->assertStringContainsString('at most once every 6 hours', ($mkt['seo_read_again']->run)(['what' => 'website']));
+        $this->assertStringContainsString('"linking_websites":212', ($mkt['seo_competitor_links_now']->run)(['competitor' => 'Rival Cars']));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/competitor-links') && $request->data() === ['competitor' => 'Rival Cars']);
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/again') && $request->data() === ['what' => 'website']);
     }
 
