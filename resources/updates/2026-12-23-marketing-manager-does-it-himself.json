@@ -1,0 +1,19 @@
+{
+    "area": "agents",
+    "title": "The Marketing Manager does the job himself before he puts it on your list",
+    "points": [
+        "His reports no longer ask you to pass a message to Mohmd, or to press a button, for something he can do himself.",
+        "He no longer asks your yes for a cost inside his monthly research budget.",
+        "When something really is yours to decide, he gives it as one question with his recommendation."
+    ],
+    "details": [
+        "His reports had a \"What you need to do\" list with jobs like \"tell Mohmd to run the competitor link reading\". He has the tools for those jobs now, so a new permanent rule tells him to do them first.",
+        "The rule names three cases: a reading the SEO system has not made yet, he starts himself. A request of his own on the IT board that is no longer needed, he closes himself. A question for a colleague, he asks the colleague.",
+        "His older rule said to ask you before \"anything costing money\". It now says: anything outside his monthly research budget. Inside the budget he decides, and he tells you what he bought and what it cost.",
+        "What stays yours did not change: contacting an outside website or partner, prices and discounts, changing a main page's address or title, and the disavow list."
+    ],
+    "guide": [
+        "Read his next report.",
+        "If a line under \"What you need to do\" is something he could have done himself, tell him so in his chat: he must do it and report."
+    ]
+}
