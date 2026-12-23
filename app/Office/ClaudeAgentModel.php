@@ -172,9 +172,12 @@ class ClaudeAgentModel implements AgentModel
         if (($limits['web_pages'] ?? false) && (int) config('office.web_pages_per_answer') > 0) {
             // Costs only the tokens of the page. Opens an address from the conversation or from its own searches;
             // never one that came out of an office tool, so a page cannot trick an agent into carrying our data out.
+            // Opened one by one, never from a script the agent writes (2026-12-23): a script that misread the
+            // result used up every allowed page, then the limit ended the script and all the pages were lost.
             $tools[] = [
                 'type' => 'web_fetch_20260209', 'name' => 'web_fetch', 'maxUses' => (int) config('office.web_pages_per_answer'),
                 'maxContentTokens' => (int) config('office.web_page_tokens'), 'urlSources' => ['clientToolResults' => ['type' => 'none']],
+                'allowedCallers' => ['direct'],
             ];
         }
 
