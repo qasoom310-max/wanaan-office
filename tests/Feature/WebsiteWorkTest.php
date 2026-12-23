@@ -492,6 +492,19 @@ class WebsiteWorkTest extends TestCase
         $this->assertStringNotContainsString('Not done', $use('wp_change_text', ['id' => 10, 'old' => 'Child seat: [CONFIRM: child seat price].', 'new' => 'Child seats on request.']));
     }
 
+    public function test_text_is_taken_out_only_with_the_words_around_it_so_it_can_be_put_back(): void
+    {
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'x', 'details' => 'y']);
+        $change = fn (string $old, string $new): string => ($this->tool('it', 'wp_change_text', $job->channel())->run)(['id' => 10, 'old' => $old, 'new' => $new]);
+
+        $this->assertStringContainsString('Not done: the new text is empty', $change('airport ', ' '));
+        $this->assertSame(0, WebChange::count());
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/text'));
+
+        $this->assertStringNotContainsString('Not done', $change('your airport ride', 'your ride'));
+        $this->assertSame(['Book your ride today'], $this->pages[10]['texts']);
+    }
+
     public function test_when_wordpress_breaks_the_error_says_where_so_mohmd_can_repair_it(): void
     {
         $job = WebJob::create(['agent' => 'mkt', 'title' => 'x', 'details' => 'y']);

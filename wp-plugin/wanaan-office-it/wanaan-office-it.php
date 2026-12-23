@@ -186,6 +186,10 @@ final class Wanaan_Office_IT
             return new WP_Error('bad_text', 'Give the exact text to replace and a different new text.', ['status' => 422]);
         }
         $new = wp_kses_post($new);
+        if (trim($new) === '') {
+            // It could not be found again to put it back, and PHP stops with an error when it counts an empty text.
+            return new WP_Error('empty_new', 'The new text is empty. To take something out, give it with the words before and after it as the old text, and the same words without it as the new text.', ['status' => 422]);
+        }
 
         $places = [];
         foreach (['post_title', 'post_excerpt', 'post_content'] as $field) {

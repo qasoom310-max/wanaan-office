@@ -4,13 +4,15 @@
     "points": [
         "When a fact is missing, the writer leaves a note in square brackets. The office now refuses to put a text with such a note on the website.",
         "The IT Manager reads long pages to the end, in parts, instead of only the beginning.",
-        "When WordPress breaks during a change, the message now says which plugin broke, so Mohmd can repair it."
+        "When WordPress breaks during a change, the message now says which plugin broke, so Mohmd can repair it.",
+        "Taking a sentence off a page works again. The \"critical error\" of 23 December came from the office's own plugin, not from your website."
     ],
     "details": [
         "Some pages went live with a note still in the text, where customers could read it. The IT Manager did not notice, because the website gave him only the first part of a long text and did not say that it was cut.",
         "Now a change with a note in it is stopped before it reaches the website, and so is publishing a page that still has one. Taking a note off a page works as before.",
         "Long pages come in parts, and the answer says how many there are. Until the plugin on the website is updated, the office says clearly when a text was cut.",
-        "\"There has been a critical error on this website\" said nothing about the cause. When WordPress names the plugin that broke, the office now passes that on."
+        "\"There has been a critical error on this website\" said nothing about the cause. When WordPress names the plugin that broke, the office now passes that on.",
+        "The IT Manager tried to take 36 notes off six posts, and every try ended in \"critical error\". He sent an empty text in place of the note, and the office's plugin broke on that. The website itself was fine. Now he is told how to take text out, and the new plugin answers clearly instead of breaking."
     ],
     "guide": [
         "Mohmd: in the office open Settings, go to Website (WordPress) and press \"Download the plugin\".",

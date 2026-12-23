@@ -199,7 +199,7 @@ class WebsiteTools
                 ['type' => 'object', 'properties' => [
                     'id' => ['type' => 'integer'],
                     'old' => ['type' => 'string', 'description' => 'The exact text now on the page.'],
-                    'new' => ['type' => 'string', 'description' => 'The text to put instead (simple HTML allowed where the old text had it).'],
+                    'new' => ['type' => 'string', 'description' => 'The text to put instead (simple HTML allowed where the old text had it). Never empty: to take something out, copy it with the words before and after it into "old", and give those words without it here.'],
                     'ask_first' => $askFirst,
                 ], 'required' => ['id', 'old', 'new']],
                 fn (): string => 'Changing text on the website',
@@ -207,12 +207,17 @@ class WebsiteTools
                     ['old' => (string) ($in['old'] ?? '')], ['old' => (string) ($in['old'] ?? ''), 'new' => (string) ($in['new'] ?? '')],
                 ], (bool) ($in['ask_first'] ?? false), function (array $item) use ($in): ?string {
                     $old = (string) ($in['old'] ?? '');
-                    if ($old === '' || $old === (string) ($in['new'] ?? '')) {
+                    $new = (string) ($in['new'] ?? '');
+                    if ($old === '' || $old === $new) {
                         return 'Give the exact old text and a different new text.';
+                    }
+                    // An empty text cannot be found again to put it back, and the plugin before 1.3.0 breaks on it.
+                    if (trim($new) === '') {
+                        return 'the new text is empty, so the change could not be put back later. To take something out, copy it with the words before AND after it into "old", and give the same words without it as "new". For a whole paragraph, start "old" at the end of the paragraph before it.';
                     }
                     // The website checks the text is there exactly once, without changing anything.
                     try {
-                        $this->wp->post('item/'.(int) $item['id'].'/text', ['old' => $old, 'new' => (string) ($in['new'] ?? ''), 'check_only' => true]);
+                        $this->wp->post('item/'.(int) $item['id'].'/text', ['old' => $old, 'new' => $new, 'check_only' => true]);
                     } catch (WebsiteProblem $problem) {
                         return $problem->getMessage();
                     }
