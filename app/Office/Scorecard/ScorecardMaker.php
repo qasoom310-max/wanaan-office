@@ -21,6 +21,15 @@ class ScorecardMaker
     /** Pages of 500 read at most per list, so one bad day cannot run for ever. */
     private const MAX_PAGES = 20;
 
+    /** The parts of a company the numbers come from. */
+    public const SECTIONS = ['limousine', 'rental', 'abdullah'];
+
+    /** What the ERP did not answer is asked again this many minutes later, until it is complete. */
+    public const MINUTES_BETWEEN_TRIES = 30;
+
+    /** Tries a day at most: an ERP still failing by late morning needs a person, not another try. */
+    public const MAX_TRIES = 12;
+
     /**
      * The numbers a goal can follow, with what each one means.
      *
@@ -54,18 +63,29 @@ class ScorecardMaker
         $monthEnd = $local->copy()->endOfMonth()->toDateString();
         $problems = [];
         $companies = [];
+        $missing = [];
+        // What an earlier try today did read is kept when this one cannot read it.
+        $before = Scorecard::query()->whereDate('day', $today)->first();
+        $earlier = (array) ($before?->data['companies'] ?? []);
 
         foreach ($this->erp->workspaceIds() as $workspace) {
             $company = ['name' => 'Company '.$workspace];
+            $had = (array) ($earlier[(string) $workspace] ?? []);
             try {
                 $company['name'] = (string) ($this->erp->get('workspace', $workspace)['name'] ?? $company['name']);
             } catch (ErpProblem $problem) {
-                $problems[] = $company['name'].': '.$problem->getMessage();
+                if ($had !== []) {
+                    $companies[(string) $workspace] = $had;
+                }
+                if ($had === [] || ($had['missing'] ?? []) !== []) {
+                    $problems[] = ($had['name'] ?? $company['name']).': '.$problem->getMessage();
+                    array_push($missing, ...($had['missing'] ?? self::SECTIONS));
+                }
 
                 continue;
             }
 
-            foreach (['limousine', 'rental', 'abdullah'] as $section) {
+            foreach (self::SECTIONS as $section) {
                 try {
                     $company[$section] = match ($section) {
                         'limousine' => $this->limousine($workspace, $local, $monthStart, $monthEnd, $today),
@@ -74,18 +94,42 @@ class ScorecardMaker
                     };
                 } catch (ErpProblem $problem) {
                     // A section this company does not run answers "not found": nothing to count.
-                    if (! str_contains($problem->getMessage(), '(404)')) {
-                        $problems[] = $company['name'].', '.$section.': '.$problem->getMessage();
+                    if (str_contains($problem->getMessage(), '(404)')) {
+                        continue;
                     }
+                    if (is_array($had[$section] ?? null)) {
+                        $company[$section] = $had[$section];
+
+                        continue;
+                    }
+                    $problems[] = $company['name'].', '.$section.': '.$problem->getMessage();
+                    $company['missing'][] = $section;
+                    $missing[] = $section;
                 }
             }
             $companies[(string) $workspace] = $company;
         }
 
-        return Scorecard::updateOrCreate(['day' => $today], [
-            'data' => ['all' => self::sum($companies), 'companies' => $companies, 'as_of' => $local->toIso8601String()],
+        $card = $before ?? new Scorecard(['day' => $today]);
+        $card->fill([
+            'data' => [
+                'all' => self::sum($companies), 'companies' => $companies, 'missing' => array_values(array_unique($missing)),
+                'tries' => (int) ($before?->data['tries'] ?? 0) + 1, 'as_of' => $local->toIso8601String(),
+            ],
             'problems' => $problems === [] ? null : $problems,
-        ]);
+        ])->save();
+
+        return $card;
+    }
+
+    /** Whether today's scorecard still misses something and it is time to ask the ERP again. */
+    public function shouldTryAgain(?Carbon $now = null): bool
+    {
+        $now ??= now();
+        $card = Scorecard::query()->whereDate('day', $now->copy()->timezone(self::TZ)->toDateString())->first();
+
+        return $card !== null && ($card->data['missing'] ?? []) !== [] && (int) ($card->data['tries'] ?? 0) < self::MAX_TRIES
+            && Carbon::parse($card->data['as_of'])->addMinutes(self::MINUTES_BETWEEN_TRIES)->lte($now);
     }
 
     /**
@@ -209,7 +253,7 @@ class ScorecardMaker
         $all = [];
         foreach ($companies as $company) {
             foreach ($company as $section => $numbers) {
-                if (! is_array($numbers)) {
+                if (! is_array($numbers) || ! in_array($section, self::SECTIONS, true)) {
                     continue;
                 }
                 foreach ($numbers as $key => $number) {
