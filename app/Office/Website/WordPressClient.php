@@ -21,7 +21,7 @@ class WordPressClient
     public const PASSWORD = 'wp_password';
 
     /** The plugin version in wp-plugin/ that the office expects on the website. */
-    public const PLUGIN_VERSION = '1.2.0';
+    public const PLUGIN_VERSION = '1.3.0';
 
     private const PREFIX = '/wp-json/wanaan-office/v1/';
 
@@ -126,8 +126,25 @@ class WordPressClient
             $response->status() === 401 => 'the website refused the sign-in (check the user name and application password)',
             $response->status() === 404 && $response->json('code') === 'rest_no_route' => 'the Wanaan Office IT plugin on the website is missing, switched off, or too old for this (install its newest version)',
             $response->redirect() => 'the website moved; connect it again in Settings',
-            $message !== '' => strip_tags($message),
+            $message !== '' => strip_tags($message).self::cause($response),
             default => 'the website answered with an error ('.$response->status().')',
         });
+    }
+
+    /**
+     * What stopped WordPress ("There has been a critical error on this website"), when it says so: the
+     * error and the plugin or theme file it is in, for the person who has to repair it.
+     */
+    private static function cause(Response $response): string
+    {
+        $error = $response->json('data.error');
+        if (! is_array($error) || ! is_string($error['message'] ?? null)) {
+            return '';
+        }
+        // The first line says it; the rest is a trace with the server's own folders in it.
+        $clean = fn (string $text): string => (string) preg_replace('~/\S*?/(?=wp-(?:content|includes|admin)/)~', '', $text);
+        $file = is_string($error['file'] ?? null) ? ' in '.$clean($error['file']).(isset($error['line']) ? ' line '.(int) $error['line'] : '') : '';
+
+        return ' (what broke, for Mohmd: '.mb_substr($clean(strtok($error['message'], "\n") ?: ''), 0, 300).$file.')';
     }
 }

@@ -11,6 +11,7 @@ use App\Models\Question;
 use App\Models\Setting;
 use App\Models\User;
 use App\Office\AgentModel;
+use App\Office\ClaudeAgentModel;
 use App\Office\Erp\ErpClient;
 use App\Office\Erp\ErpProblem;
 use App\Office\Instructions;
@@ -141,7 +142,7 @@ class ConnectionsTest extends TestCase
             'seo.test/api/office/v1/projects/1/research/website' => Http::response(['error' => 'The SEO system hit an error while researching. What was bought so far is counted.'], 500),
         ]);
 
-        $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_track_searches'];
+        $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_who_links', 'seo_track_searches'];
         $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
         foreach ($research as $tool) {
             $this->assertTrue($mkt->has($tool), $tool);
@@ -155,6 +156,24 @@ class ConnectionsTest extends TestCase
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/track') && $request['country'] === 'SA' && $request['keywords'] === ['car rental bahrain']);
     }
 
+    public function test_he_compares_google_now_with_before_and_sees_who_links(): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Setting::write(SeoClient::WRITE_PROJECT, '1');
+        Http::fake([
+            'seo.test/api/office/v1/projects/1/changes*' => Http::response(['data' => [['search' => 'bahrain to riyadh bus', 'clicks' => 5, 'clicks_before' => 25]]]),
+            'seo.test/api/office/v1/projects/1/research/links' => Http::response(['data' => [['website' => 'hotels.example', 'already_asked' => false]]]),
+        ]);
+        $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
+
+        $this->assertStringContainsString('"clicks_before":25', ($mkt['seo_compare']->run)(['project_id' => 1, 'page' => 'https://www.site.test/bus/', 'against' => 'last_year', 'limit' => 900]));
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET' && $request->data() === ['page' => 'https://www.site.test/bus/', 'against' => 'last_year', 'limit' => 200]);
+
+        $this->assertStringContainsString('hotels.example', ($mkt['seo_who_links']->run)(['of' => 'competitors']));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/links') && $request['of'] === 'competitors');
+    }
+
     public function test_the_marketing_manager_reads_his_playbook(): void
     {
         $text = app(Instructions::class)->agent('mkt', Message::EVERYONE);
@@ -162,6 +181,7 @@ class ConnectionsTest extends TestCase
         $this->assertStringContainsString('only by Tap payment link', $text);
         $this->assertStringContainsString('Mohmd', $text, 'He knows who publishes.');
         $this->assertStringContainsString('## Being the answer', $text, 'The answer, AI and booking rules are read every time.');
+        $this->assertStringContainsString('## Finishing the job', $text, 'So are the rules on finishing, honest numbers and links.');
         $this->assertStringNotContainsString('## C. The 90-day plan', $text, 'The long strategy is read on demand, not sent every time.');
         Setting::write(SeoClient::URL, 'https://seo.test');
         Setting::write(SeoClient::KEY, 'seo_office_test');
@@ -221,6 +241,29 @@ class ConnectionsTest extends TestCase
         $before = app(Spending::class)->agentThisMonth('pln');
         AgentRun::create(['agent' => 'pln', 'channel' => 'secretary', 'status' => AgentRun::DONE, 'web_searches' => 100]);
         $this->assertEqualsWithDelta(1.0, app(Spending::class)->agentThisMonth('pln') - $before, 0.0001);
+    }
+
+    public function test_only_a_researcher_without_our_own_data_opens_web_pages(): void
+    {
+        $team = app(Team::class);
+        $this->assertTrue($team->opensPages('res'));
+        $this->assertFalse($team->opensPages('mkt'), 'He does not search the web himself.');
+        foreach (['pln', 'dev'] as $agent) {
+            $this->assertTrue($team->searchesWeb($agent));
+            $this->assertFalse($team->opensPages($agent), "{$agent} reads the ERP.");
+        }
+
+        $owner = User::factory()->owner()->create();
+        $this->actingAs($owner)->postJson(route('office.chat'), ['channel' => 'direct:res', 'body' => 'What does https://hotels.example/transport/ say?'])->assertOk();
+        $this->assertTrue($this->model->lastLimits['web_pages']);
+        $this->assertStringContainsString('You can also open and read a web page', $this->model->lastInstructions);
+
+        // An address one of our own tools gave back is never opened: it could carry our data out.
+        $pages = collect(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => true]))->firstWhere('name', 'web_fetch');
+        $this->assertSame(['type' => 'none'], $pages['urlSources']['clientToolResults']);
+        $this->assertSame(['web_search'], array_column(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => false]), 'name'));
+        config(['office.web_pages_per_answer' => 0]);
+        $this->assertSame(['web_search'], array_column(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => true]), 'name'));
     }
 
     public function test_the_secretary_reads_the_office_but_never_a_private_chat(): void

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Wanaan Office IT
  * Description: Lets the Wanaan AI office's IT Manager read the site and make small, checked changes: page text (Elementor too), Rank Math titles, descriptions and hiding a page from Google, blog drafts, publishing and simple product prices. Sign-in is a WordPress application password of a dedicated user; that user's role limits what can be done.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: Wanaan
@@ -55,7 +55,7 @@ final class Wanaan_Office_IT
         $user = wp_get_current_user();
 
         return [
-            'plugin' => '1.2.0',
+            'plugin' => '1.3.0',
             'site' => home_url('/'),
             'user' => $user->user_login,
             'roles' => array_values($user->roles),
@@ -463,7 +463,7 @@ final class Wanaan_Office_IT
         return array_values(array_filter(self::TYPES, 'post_type_exists'));
     }
 
-    /** The words on the page, each once, in page order. */
+    /** The words on the page, each once, in page order and in full: a text cut short would read as the whole text. */
     private static function texts($post)
     {
         $texts = [];
@@ -475,11 +475,8 @@ final class Wanaan_Office_IT
         } elseif (trim((string) $post->post_content) !== '') {
             $texts[] = (string) $post->post_content;
         }
-        $texts = array_values(array_unique(array_filter(array_map('trim', $texts), 'strlen')));
 
-        return array_map(function ($t) {
-            return mb_substr($t, 0, 3000);
-        }, array_slice($texts, 0, 200));
+        return array_values(array_unique(array_filter(array_map('trim', $texts), 'strlen')));
     }
 
     /** Dynamic tags and global styles are not words on the page. */

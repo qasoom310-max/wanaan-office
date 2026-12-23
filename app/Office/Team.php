@@ -309,6 +309,15 @@ class Team
     }
 
     /**
+     * True when the agent may also open the pages it finds. Not one that reads the ERP: a page is written by
+     * a stranger, and could try to talk an agent into giving our customers' data away.
+     */
+    public function opensPages(string $agent): bool
+    {
+        return $this->searchesWeb($agent) && ! in_array('erp', $this->get($agent)['data'], true);
+    }
+
+    /**
      * Agents grouped by team, in config order.
      *
      * @return Collection<string, list<string>>

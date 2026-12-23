@@ -97,6 +97,7 @@ class RunAgent implements ShouldQueue
             $limits['model'] = $team->modelFor($run->agent);
             if ($team->searchesWeb($run->agent) && Channels::fareSeoCar($run->channel) === null) {
                 $limits['web_search'] = true;
+                $limits['web_pages'] = $team->opensPages($run->agent);
             }
             // A website request has its own budget (owner, 2026-12-05): what is left of it
             // caps this turn, and with nothing left Mohmd takes it over without another turn.

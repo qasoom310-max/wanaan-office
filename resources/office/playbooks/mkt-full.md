@@ -156,7 +156,7 @@ Realistic link sources:
 - Travel bloggers and expat guides covering the causeway.
 - One piece of original data a year (for example causeway crossing times from your own trips) pitched to Bahrain news sites.
 
-Target 3–5 real links a month. Run the backlink audit monthly; disavow only clear spam.
+Target 3–5 real links a month. Run the backlink audit monthly; disavow only clear spam. This is weekly work since 23 December 2026: rule 41 of your playbook says how.
 
 Reviews: about 30% of chats ended in a booking, so there are thousands of past customers. After each completed trip, staff send the Google review link on WhatsApp in the customer's language. Target 15–20 new reviews a month. No rewards, no selective asking.
 
