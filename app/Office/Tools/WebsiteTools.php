@@ -11,6 +11,7 @@ use App\Office\Website\WebsiteProblem;
 use App\Office\Website\WebsiteWork;
 use App\Office\Website\WordPressClient;
 use Closure;
+use Illuminate\Support\Arr;
 
 /**
  * The office's website (office.company.website) as tools. The IT Manager reads it anywhere, and changes
@@ -31,8 +32,17 @@ class WebsiteTools
     /** Rows wp_titles lists in one answer; it says how many more there are. */
     private const TITLES_SHOWN = 150;
 
-    /** The most text one page read returns, so a long page does not flood the answer. */
+    /** The most text one page read returns, so a long page does not flood the answer: a longer one comes in parts. */
     private const READ_LIMIT = 30000;
+
+    /** How much of a part is repeated in the next one, so a sentence on the border can be read and copied whole. */
+    private const READ_OVERLAP = 1000;
+
+    /** The website plugin before 1.3.0 cut every text at this many characters without saying so. */
+    private const OLD_PLUGIN_CUT = 3000;
+
+    /** A note the writer left for the owner in place of a fact: "[CONFIRM: daily price]". */
+    private const NOTE = '/\[CONFIRM\b[^\]]*\]/iu';
 
     public function __construct(private WordPressClient $wp, private WebsiteWork $work, private Team $team, private PageShot $shots) {}
 
@@ -47,14 +57,13 @@ class WebsiteTools
                 ], 'required' => ['q']],
                 fn (array $in): string => 'Searching the website',
                 fn (array $in): string => $this->safely(fn (): array => $this->wp->get('find', array_filter(['q' => (string) ($in['q'] ?? ''), 'type' => $in['type'] ?? null])))),
-            new AgentTool('wp_read', 'Read one page, post or product: its texts as they are stored (copy from here exactly when you change text), its Google title and description (Rank Math), its translations (other language versions) and, for a product, its price.',
-                ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']], 'required' => ['id']],
+            new AgentTool('wp_read', 'Read one page, post or product: its texts as they are stored (copy from here exactly when you change text), its Google title and description (Rank Math), its translations (other language versions) and, for a product, its price. A long page comes in parts: the answer says how many, and you have read the page only when you have read them all.',
+                ['type' => 'object', 'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'part' => ['type' => 'integer', 'description' => 'Which part of a long page; leave out for the first.'],
+                ], 'required' => ['id']],
                 fn (array $in): string => 'Reading a page of the website',
-                function (array $in): string {
-                    $text = $this->safely(fn (): array => $this->wp->get('item/'.(int) ($in['id'] ?? 0)));
-
-                    return mb_strlen($text) > self::READ_LIMIT ? mb_substr($text, 0, self::READ_LIMIT).'… (cut: the page is long)' : $text;
-                }),
+                fn (array $in): string => $this->part($this->safely(fn (): array => $this->sayWhatIsCut($this->wp->get('item/'.(int) ($in['id'] ?? 0)))), (int) ($in['part'] ?? 1))),
             new AgentTool('wp_look', 'See a page of '.config('office.company.website').' as a visitor sees it: a picture of the whole page taken in a real browser (Google), on a phone or a computer. If the page already has a current written note, you get the note instead (pictures are costly); ask fresh to see it anyway. Takes about half a minute.',
                 ['type' => 'object', 'properties' => [
                     'url' => ['type' => 'string', 'description' => 'The full address of the page (https://…), from wp_find or wp_read.'],
@@ -190,7 +199,7 @@ class WebsiteTools
                 ['type' => 'object', 'properties' => [
                     'id' => ['type' => 'integer'],
                     'old' => ['type' => 'string', 'description' => 'The exact text now on the page.'],
-                    'new' => ['type' => 'string', 'description' => 'The text to put instead (simple HTML allowed where the old text had it).'],
+                    'new' => ['type' => 'string', 'description' => 'The text to put instead (simple HTML allowed where the old text had it). Never empty: to take something out, copy it with the words before and after it into "old", and give those words without it here.'],
                     'ask_first' => $askFirst,
                 ], 'required' => ['id', 'old', 'new']],
                 fn (): string => 'Changing text on the website',
@@ -198,12 +207,17 @@ class WebsiteTools
                     ['old' => (string) ($in['old'] ?? '')], ['old' => (string) ($in['old'] ?? ''), 'new' => (string) ($in['new'] ?? '')],
                 ], (bool) ($in['ask_first'] ?? false), function (array $item) use ($in): ?string {
                     $old = (string) ($in['old'] ?? '');
-                    if ($old === '' || $old === (string) ($in['new'] ?? '')) {
+                    $new = (string) ($in['new'] ?? '');
+                    if ($old === '' || $old === $new) {
                         return 'Give the exact old text and a different new text.';
+                    }
+                    // An empty text cannot be found again to put it back, and the plugin before 1.3.0 breaks on it.
+                    if (trim($new) === '') {
+                        return 'the new text is empty, so the change could not be put back later. To take something out, copy it with the words before AND after it into "old", and give the same words without it as "new". For a whole paragraph, start "old" at the end of the paragraph before it.';
                     }
                     // The website checks the text is there exactly once, without changing anything.
                     try {
-                        $this->wp->post('item/'.(int) $item['id'].'/text', ['old' => $old, 'new' => (string) ($in['new'] ?? ''), 'check_only' => true]);
+                        $this->wp->post('item/'.(int) $item['id'].'/text', ['old' => $old, 'new' => $new, 'check_only' => true]);
                     } catch (WebsiteProblem $problem) {
                         return $problem->getMessage();
                     }
@@ -234,7 +248,7 @@ class WebsiteTools
                         return 'Give a title, description, focus keyword or noindex.';
                     }
                     if (array_key_exists('noindex', $in) && ! array_key_exists('noindex', (array) ($item['seo'] ?? []))) {
-                        return 'the Wanaan Office IT plugin on the website is too old to hide pages from Google. Ask the owner to install its newest version (1.2.0), or say so in website_finish.';
+                        return 'the Wanaan Office IT plugin on the website is too old to hide pages from Google. Ask the owner to install its newest version ('.WordPressClient::PLUGIN_VERSION.'), or say so in website_finish.';
                     }
                     if (array_key_exists('noindex', $in) && (bool) (($item['seo'] ?? [])['noindex'] ?? false) === (bool) $in['noindex']
                         && array_intersect_key($in, array_flip(['title', 'description', 'focus'])) === []) {
@@ -259,6 +273,9 @@ class WebsiteTools
                         return 'Not done: '.WebsiteWork::DRAFTS_PER_DAY.' blog drafts were already written in the last 24 hours. Finish the request and say so.';
                     }
                     $after = array_map('strval', array_intersect_key($in, array_flip(['title', 'content', 'excerpt', 'lang'])));
+                    if (($note = $this->noteIn($after)) !== null) {
+                        return $note;
+                    }
                     $change = $this->work->propose($job, 'draft', ['title' => $after['title'] ?? '', 'type' => 'post'], null, $after);
 
                     return $this->outcome($change);
@@ -516,9 +533,30 @@ class WebsiteTools
             return 'Not done: '.$problem;
         }
         [$before, $after] = $values($item);
+        // What visitors would read because of this change: the new words, or everything on a page being published.
+        $shown = $kind === 'status'
+            ? (($after['status'] ?? '') === 'publish' ? [$item['title'] ?? '', $item['texts'] ?? [], $item['seo'] ?? []] : [])
+            : Arr::except($after, 'old');
+        if (($note = $this->noteIn($shown)) !== null) {
+            return $note;
+        }
         $change = $this->work->propose($job, $kind, $item, $before, $after, $askFirst);
 
         return $this->outcome($change);
+    }
+
+    /**
+     * Why these words may not go on the website, or null: a note the writer left for the owner is still in them.
+     *
+     * @param  array<mixed>  $words
+     */
+    private function noteIn(array $words): ?string
+    {
+        $text = implode("\n", array_filter(Arr::flatten($words), 'is_string'));
+
+        return preg_match(self::NOTE, $text, $note) === 1
+            ? 'Not done: "'.$note[0].'" is a note to the owner, and every visitor would read it. Put the real fact in its place, or leave that sentence out. If nobody gave you the fact, ask the one who made the request; never guess it.'
+            : null;
     }
 
     private function stopped(WebJob $job): ?string
@@ -553,6 +591,35 @@ class WebsiteTools
             ...($change->before_shot !== null ? $this->shots->forAgent($change->before_shot, 'BEFORE the change') : []),
             ...$this->shots->forAgent($change->after_shot, 'AFTER the change'),
         ];
+    }
+
+    /** One part of a page that is too long for one answer, saying how many there are; a short page as it is. */
+    private function part(string $text, int $part): string
+    {
+        $step = self::READ_LIMIT - self::READ_OVERLAP;
+        $parts = max(1, (int) ceil((mb_strlen($text) - self::READ_OVERLAP) / $step));
+        if ($parts === 1) {
+            return $text;
+        }
+        $part = max(1, min($parts, $part));
+
+        return "Part {$part} of {$parts} of this page. ".($part < $parts ? 'You have not read all of it: read part '.($part + 1).' too.' : 'This is the last part.')
+            ."\n".mb_substr($text, ($part - 1) * $step, self::READ_LIMIT);
+    }
+
+    /**
+     * Until the plugin on the website is up to date, a text may arrive cut without a word about it: say so
+     * here, or the reader takes it for the whole text.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function sayWhatIsCut(array $item): array
+    {
+        $cut = count(array_filter((array) ($item['texts'] ?? []), fn (mixed $text): bool => is_string($text) && mb_strlen($text) === self::OLD_PLUGIN_CUT));
+
+        return $cut === 0 ? $item : ['warning' => 'NOT THE WHOLE PAGE: '.($cut === 1 ? 'one text' : $cut.' texts').' below stopped at '.number_format(self::OLD_PLUGIN_CUT)
+            .' characters, because the Wanaan Office IT plugin on the website is an old version (Mohmd updates it: Settings, Website). Say which part you could not read, and do not call the page complete or clean.', ...$item];
     }
 
     /** An https address on the connected website (or its www twin). */

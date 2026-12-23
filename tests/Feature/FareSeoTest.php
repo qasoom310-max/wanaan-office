@@ -156,7 +156,7 @@ class FareSeoTest extends TestCase
         $tools = $this->toolNames('mkt', $room);
         $this->assertContains('erp_fare_seo_draft', $tools);
         $this->assertContains('seo_recommendations', $tools);
-        foreach (['seo_task', 'seo_add_section', 'seo_plan_article', 'office_request_website', 'office_request_it', 'office_ask_owner', 'office_monthly_report'] as $risky) {
+        foreach (['seo_task', 'seo_add_section', 'seo_plan_article', 'seo_propose_keyword', 'office_request_website', 'office_request_it', 'office_ask_owner', 'office_monthly_report'] as $risky) {
             $this->assertNotContains($risky, $tools);
         }
         $this->assertSame([], $this->toolNames('it', $room));

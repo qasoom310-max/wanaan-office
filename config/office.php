@@ -81,6 +81,12 @@ $office = [
     // Web searches one answer may make.
     'web_searches_per_answer' => 5,
 
+    // Web pages one answer may open (free apart from the tokens read) and the most it reads of
+    // each. Set the first to 0 when web fetch is switched off in the Anthropic console
+    // (Capabilities): a request that offers it is refused there.
+    'web_pages_per_answer' => (int) env('OFFICE_WEB_PAGES', 10),
+    'web_page_tokens' => 6000,
+
     // From this share of the monthly budget, every agent speaks less.
     'budget_warning' => 0.8,
 
@@ -282,7 +288,7 @@ $office = [
         'marketing-plan' => [
             'agent' => 'mkt', 'day' => 'sunday', 'hour' => 11,
             'title' => 'Marketing plan for the next 14 days',
-            'ask' => 'Marketing Manager, it is Sunday: write the plan for the next 14 days. Use the Trend Researcher\'s brief and the sections\' week above, the SEO system and the website notes. Say what gets done, by whom and when, and which section and target each item serves. File the website work with the IT Manager now (office_request_website), one clear request per job. Anything with money, prices or an offer: put it to the owner with office_ask_owner as a short proposal with the expected result; everything else goes ahead. End with the list of jobs you filed.',
+            'ask' => 'Marketing Manager, it is Sunday: write the plan for the next 14 days. Use the Trend Researcher\'s brief and the sections\' week above, the SEO system and the website notes. Say what gets done, by whom and when, and which section and target each item serves. File the website work with the IT Manager now (office_request_website), one clear request per job. Anything with money, prices or an offer: put it to the owner with office_ask_owner as a short proposal with the expected result; everything else goes ahead. Then this week\'s links (rule 41 of your playbook): five websites, each with its ready message. End with the list of jobs you filed.',
         ],
         'accounts-check' => [
             'agent' => 'fin', 'day' => 'monday', 'hour' => 10,
@@ -292,7 +298,7 @@ $office = [
         'marketing-chase' => [
             'agent' => 'mkt', 'day' => 'wednesday', 'hour' => 10,
             'title' => 'Marketing: check and chase the plan',
-            'ask' => 'Marketing Manager, it is Wednesday: check your 14-day plan. Which website jobs are done, refused or still waiting (office_website_requests)? Rethink refused ones, chase late ones with the IT Manager, and say in a few lines what is on track and what is not.',
+            'ask' => 'Marketing Manager, it is Wednesday: check your 14-day plan. Which website jobs are done, refused or still waiting (office_website_requests)? Rethink refused ones, chase late ones with the IT Manager, and say in a few lines what is on track and what is not. Name whoever something has waited on for more than 3 days, and since when.',
         ],
         'owner-report' => [
             'agent' => 'sec', 'day' => 'thursday', 'hour' => 15,

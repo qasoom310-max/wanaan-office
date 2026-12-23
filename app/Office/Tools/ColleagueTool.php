@@ -42,7 +42,10 @@ class ColleagueTool
         $list = implode('; ', array_map(fn (string $agent): string => $agent.' = '.$this->team->label($agent).' ('.$this->team->get($agent)['role'].')', $colleagues));
 
         $researchers = array_values(array_filter(['pln', 'res'], fn (string $agent): bool => in_array($agent, $colleagues, true)));
-        $research = $researchers === [] ? '' : 'For research on the web, the market or competitors ask '.implode(' or ', array_map(fn (string $agent): string => $this->team->label($agent).' ('.$agent.')', $researchers)).'. ';
+        $names = fn (array $agents): string => implode(' or ', array_map(fn (string $agent): string => $this->team->label($agent).' ('.$agent.')', $agents));
+        $openers = array_values(array_filter($researchers, $this->team->opensPages(...)));
+        $research = ($researchers === [] ? '' : 'For research on the web, the market or competitors ask '.$names($researchers).'. ')
+            .($openers === [] ? '' : 'To have web pages opened and read (what a page says, its contact, whether we are on it), give their full addresses to '.$names($openers).', at most '.(int) config('office.web_pages_per_answer').' at a time. ');
 
         return new AgentTool('office_ask_colleague', 'Ask a colleague for what is their job, and get their answer back. '.$research.'Colleagues: '.$list.'. Ask one clear question; their answer is shown to the owner in this chat.',
             ['type' => 'object', 'properties' => [
@@ -93,7 +96,7 @@ class ColleagueTool
                 function (string $label) use ($run): void {
                     $run->moveTo($label, min($run->step_number + 1, 250), max($run->step_total, $run->step_number + 2));
                 },
-                array_filter(['web_search' => $this->team->searchesWeb($colleague) ?: null, 'effort' => $budget === Spending::NORMAL ? null : 'low', 'max_rounds' => 6, 'model' => $this->team->modelFor($colleague)]),
+                array_filter(['web_search' => $this->team->searchesWeb($colleague) ?: null, 'web_pages' => $this->team->opensPages($colleague) ?: null, 'effort' => $budget === Spending::NORMAL ? null : 'low', 'max_rounds' => 6, 'model' => $this->team->modelFor($colleague)]),
             );
         } catch (AgentProblem $problem) {
             $run->update(['status' => AgentRun::FAILED, 'error' => $problem->getMessage(), 'finished_at' => now()]);

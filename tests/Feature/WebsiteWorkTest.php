@@ -45,6 +45,9 @@ class WebsiteWorkTest extends TestCase
 
     private int $pageHeight = 2000;
 
+    /** @var array<string, mixed>|null What WordPress answers to every change when it breaks. */
+    private ?array $broken = null;
+
     /** @var array<int, list<array<string, mixed>>> The SEO system's recommendations, per project. */
     private array $seoRecommendations = [];
 
@@ -90,6 +93,9 @@ class WebsiteWorkTest extends TestCase
             }
             if (preg_match('~^item/(\d+)$~', $m[1], $id)) {
                 return isset($this->pages[(int) $id[1]]) ? Http::response($this->pages[(int) $id[1]]) : Http::response(['code' => 'not_found', 'message' => 'No page'], 404);
+            }
+            if ($this->broken !== null && $request->method() === 'POST') {
+                return Http::response($this->broken, 500);
             }
             if (preg_match('~^item/(\d+)/text$~', $m[1])) {
                 $data = $request->data();
@@ -432,6 +438,86 @@ class WebsiteWorkTest extends TestCase
 
         $this->pages[1]['seo']['title'] = 'Old title';
         $this->assertEqualsCanonicalizing([1, 10], array_column(json_decode(($titles->run)(['problem' => 'same_title']), true)['rows'], 'id'));
+    }
+
+    public function test_a_long_page_is_read_to_the_end_in_parts(): void
+    {
+        $words = implode(' ', array_map(fn (int $n): string => "word{$n}", range(1, 8000)));
+        $this->pages[10]['texts'] = [$words];
+        $read = fn (array $in): string => ($this->tool('it', 'wp_read')->run)($in);
+
+        $first = $read(['id' => 10]);
+        $this->assertStringStartsWith('Part 1 of 3 of this page. You have not read all of it: read part 2 too.', $first);
+        $this->assertStringNotContainsString('word8000', $first);
+        $this->assertStringContainsString('word8000', $read(['id' => 10, 'part' => 3]));
+        $this->assertStringStartsWith('Part 3 of 3 of this page. This is the last part.', $read(['id' => 10, 'part' => 9]));
+
+        // Every word can be read whole in one part or another, those on a border too.
+        $parts = $first.$read(['id' => 10, 'part' => 2]).$read(['id' => 10, 'part' => 3]);
+        $this->assertSame([], array_filter(range(1, 8000), fn (int $n): bool => ! str_contains($parts, " word{$n} ") && ! in_array($n, [1, 8000], true)));
+
+        $this->pages[10]['texts'] = ['Short'];
+        $this->assertStringStartsWith('{"id":10', $read(['id' => 10]));
+    }
+
+    public function test_a_text_the_old_plugin_cut_is_never_taken_for_the_whole_text(): void
+    {
+        $this->pages[10]['texts'] = ['Heading', str_repeat('x', 3000)];
+        $this->assertStringContainsString('NOT THE WHOLE PAGE: one text below stopped at 3,000 characters', ($this->tool('it', 'wp_read')->run)(['id' => 10]));
+
+        $this->pages[10]['texts'] = ['Heading', str_repeat('x', 3001)];
+        $this->assertStringNotContainsString('NOT THE WHOLE PAGE', ($this->tool('it', 'wp_read')->run)(['id' => 10]));
+    }
+
+    public function test_a_note_for_the_owner_never_goes_on_the_website(): void
+    {
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'x', 'details' => 'y']);
+        $use = fn (string $name, array $in): string => ($this->tool('it', $name, $job->channel())->run)($in);
+
+        foreach ([
+            $use('wp_change_text', ['id' => 10, 'old' => 'Book your airport ride today', 'new' => 'From [CONFIRM: airport fare] a ride']),
+            $use('wp_set_seo', ['id' => 10, 'title' => 'Airport from [confirm]']),
+            $use('wp_new_draft', ['title' => 'Airport', 'content' => '<p>It costs [CONFIRM: airport fare].</p>', 'lang' => 'en']),
+        ] as $answer) {
+            $this->assertStringContainsString('is a note to the owner, and every visitor would read it', $answer);
+        }
+
+        // Publishing shows everything on the page, so a note anywhere on it stops that too; taking it back to draft is fine.
+        $this->pages[10]['texts'][] = 'Child seat: [CONFIRM: child seat price].';
+        $this->assertStringContainsString('"[CONFIRM: child seat price]"', $use('wp_publish', ['id' => 10, 'status' => 'publish']));
+        $this->assertSame(0, WebChange::count());
+        $this->assertStringContainsString('prepared', $use('wp_publish', ['id' => 10, 'status' => 'draft']));
+
+        // Taking the note off the page is exactly what we want.
+        $this->assertStringNotContainsString('Not done', $use('wp_change_text', ['id' => 10, 'old' => 'Child seat: [CONFIRM: child seat price].', 'new' => 'Child seats on request.']));
+    }
+
+    public function test_text_is_taken_out_only_with_the_words_around_it_so_it_can_be_put_back(): void
+    {
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'x', 'details' => 'y']);
+        $change = fn (string $old, string $new): string => ($this->tool('it', 'wp_change_text', $job->channel())->run)(['id' => 10, 'old' => $old, 'new' => $new]);
+
+        $this->assertStringContainsString('Not done: the new text is empty', $change('airport ', ' '));
+        $this->assertSame(0, WebChange::count());
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/text'));
+
+        $this->assertStringNotContainsString('Not done', $change('your airport ride', 'your ride'));
+        $this->assertSame(['Book your ride today'], $this->pages[10]['texts']);
+    }
+
+    public function test_when_wordpress_breaks_the_error_says_where_so_mohmd_can_repair_it(): void
+    {
+        $job = WebJob::create(['agent' => 'mkt', 'title' => 'x', 'details' => 'y']);
+        $this->broken = ['code' => 'internal_server_error', 'message' => '<p>There has been a critical error on this website.</p>', 'data' => ['status' => 500, 'error' => [
+            'type' => 1, 'file' => '/home/u1/domains/site.test/public_html/wp-content/plugins/some-cache/purge.php', 'line' => 42,
+            'message' => "Uncaught TypeError: purge(): Argument #1 must be of type string in /home/u1/domains/site.test/public_html/wp-content/plugins/some-cache/purge.php:42\nStack trace:\n#0 /home/u1/secret.php",
+        ]]];
+
+        $answer = ($this->tool('it', 'wp_set_seo', $job->channel())->run)(['id' => 10, 'title' => 'New title']);
+
+        $this->assertStringContainsString('critical error on this website. (what broke, for Mohmd: Uncaught TypeError', $answer);
+        $this->assertStringContainsString('in wp-content/plugins/some-cache/purge.php line 42', $answer);
+        $this->assertStringNotContainsString('/home/u1', $answer);
     }
 
     public function test_text_that_is_not_on_the_page_is_not_recorded_and_tools_need_a_request_and_a_connection(): void

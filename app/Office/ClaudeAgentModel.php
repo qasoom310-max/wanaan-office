@@ -46,9 +46,8 @@ class ClaudeAgentModel implements AgentModel
             $byName[$tool->name] = $tool;
         }
         $definitions = array_map(fn (AgentTool $tool): array => $tool->definition(), $tools);
-        if (($limits['web_search'] ?? false) && ($abilities['web'] ?? false)) {
-            // Searched on Anthropic's side; results come back inside the answer.
-            $definitions[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => (int) config('office.web_searches_per_answer')];
+        if ($abilities['web'] ?? false) {
+            array_push($definitions, ...self::webTools($limits));
         }
         $searches = 0;
 
@@ -69,6 +68,8 @@ class ClaudeAgentModel implements AgentModel
             foreach ($response->content as $block) {
                 if ($block->type === 'server_tool_use' && $block->name === 'web_search') {
                     $onStep('Searching the web: '.mb_substr((string) (((array) $block->input)['query'] ?? ''), 0, 80));
+                } elseif ($block->type === 'server_tool_use' && $block->name === 'web_fetch') {
+                    $onStep('Opening a website: '.mb_substr((string) parse_url((string) (((array) $block->input)['url'] ?? ''), PHP_URL_HOST), 0, 80));
                 }
             }
 
@@ -154,6 +155,30 @@ class ClaudeAgentModel implements AgentModel
         }
 
         throw new AgentProblem('the agent kept looking without finishing an answer');
+    }
+
+    /**
+     * The web, as Anthropic runs it on its own side; what is found comes back inside the answer.
+     *
+     * @param  array<string, mixed>  $limits
+     * @return list<array<string, mixed>>
+     */
+    public static function webTools(array $limits): array
+    {
+        $tools = [];
+        if ($limits['web_search'] ?? false) {
+            $tools[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => (int) config('office.web_searches_per_answer')];
+        }
+        if (($limits['web_pages'] ?? false) && (int) config('office.web_pages_per_answer') > 0) {
+            // Costs only the tokens of the page. Opens an address from the conversation or from its own searches;
+            // never one that came out of an office tool, so a page cannot trick an agent into carrying our data out.
+            $tools[] = [
+                'type' => 'web_fetch_20260209', 'name' => 'web_fetch', 'maxUses' => (int) config('office.web_pages_per_answer'),
+                'maxContentTokens' => (int) config('office.web_page_tokens'), 'urlSources' => ['clientToolResults' => ['type' => 'none']],
+            ];
+        }
+
+        return $tools;
     }
 
     /**
