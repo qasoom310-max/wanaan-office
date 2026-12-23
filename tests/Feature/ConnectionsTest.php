@@ -171,7 +171,9 @@ class ConnectionsTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->method() === 'GET' && $request->data() === ['page' => 'https://www.site.test/bus/', 'against' => 'last_year', 'limit' => 200]);
 
         $this->assertStringContainsString('hotels.example', ($mkt['seo_who_links']->run)(['of' => 'competitors']));
-        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/links') && $request['of'] === 'competitors');
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/links') && $request->data() === ['of' => 'competitors']);
+        ($mkt['seo_who_links']->run)(['of' => 'competitors', 'competitor' => 'rival.example']);
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/links') && $request->data() === ['of' => 'competitors', 'competitor' => 'rival.example']);
     }
 
     public function test_the_marketing_manager_reads_his_playbook(): void
