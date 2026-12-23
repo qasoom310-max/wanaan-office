@@ -1,0 +1,21 @@
+{
+    "area": "it-board",
+    "title": "A manager can close his own IT request when it is no longer needed",
+    "points": [
+        "A manager who asked IT for something can now close that request himself when he already has it, or no longer needs it.",
+        "His reason shows on the IT board next to the request, so nobody builds it by mistake.",
+        "He no longer asks you to tell Mohmd to stop an old request."
+    ],
+    "details": [
+        "Before, only you could move a request on the IT board. When a request became a duplicate of something already built, the manager had to ask you to ask Mohmd to stop it.",
+        "Now the manager who asked closes it himself. The request moves to \"Not now\", with his name, the date and his reason: he already has it, or he no longer needs it.",
+        "He can close only his own requests, never a colleague's, and he must give the reason. Nothing is deleted.",
+        "If you do not agree, press Approve on it and it comes back.",
+        "Approving, starting and finishing a build are still yours."
+    ],
+    "guide": [
+        "Open the IT board.",
+        "Look under \"Not now\": a request a manager closed shows his name, the date and his reason.",
+        "To bring one back, press Approve on it."
+    ]
+}
