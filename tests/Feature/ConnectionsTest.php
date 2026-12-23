@@ -208,7 +208,7 @@ class ConnectionsTest extends TestCase
                 ['area' => 'Results', 'screen' => 'Rankings', 'path' => 'rankings'],
             ]]),
             'seo.test/api/office/v1/projects/1/screen*' => fn (Request $request) => match ($request->data()['path'] ?? '') {
-                'backlinks?show=new' => Http::response(['data' => ['title' => 'Backlinks · Site', 'path' => 'backlinks?show=new', 'text' => "# Backlinks\n179 websites link to us.", 'characters' => 40000, 'offset' => (int) ($request->data()['offset'] ?? 0), 'next_offset' => 15000]]),
+                'backlinks?show=new' => Http::response(['data' => ['title' => 'Backlinks · Site', 'path' => 'backlinks?show=new', 'text' => "# Backlinks\n42 websites link to us.", 'characters' => 40000, 'offset' => (int) ($request->data()['offset'] ?? 0), 'next_offset' => 15000]]),
                 'rankings' => Http::response(['data' => ['title' => 'Rankings · Site', 'path' => 'rankings', 'text' => 'No searches are tracked.', 'characters' => 24, 'offset' => 0, 'next_offset' => null]]),
                 'structure' => Http::response(['error' => 'Only the owner opens that page.'], 403),
                 default => Http::response(['error' => 'There is no such page. Ask for the list of pages.'], 404),
@@ -220,7 +220,7 @@ class ConnectionsTest extends TestCase
         $this->assertStringContainsString("Do\n- Backlinks: backlinks\n- Link outreach: outreach\n\nResults\n- Rankings: rankings", ($page->run)(['project_id' => 1]));
 
         $first = ($page->run)(['project_id' => 1, 'path' => 'backlinks?show=new']);
-        $this->assertStringContainsString('179 websites link to us.', $first);
+        $this->assertStringContainsString('42 websites link to us.', $first);
         $this->assertStringContainsString('Characters 0 to 15000 of 40000. More follows: call again with offset 15000.', $first);
         ($page->run)(['project_id' => 1, 'path' => 'backlinks?show=new', 'offset' => 15000]);
         Http::assertSent(fn (Request $request): bool => $request->method() === 'GET' && $request->data() == ['path' => 'backlinks?show=new', 'offset' => 15000]);
