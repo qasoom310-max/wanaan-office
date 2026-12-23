@@ -197,6 +197,47 @@ class ConnectionsTest extends TestCase
         $this->assertTrue($sent('searches', ['days' => 28, 'limit' => 100]), 'Without a country he asks as before.');
     }
 
+    public function test_the_marketing_manager_opens_any_page_of_the_seo_system(): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Http::fake([
+            'seo.test/api/office/v1/projects/1/screens' => Http::response(['data' => [
+                ['area' => 'Do', 'screen' => 'Backlinks', 'path' => 'backlinks'],
+                ['area' => 'Do', 'screen' => 'Link outreach', 'path' => 'outreach'],
+                ['area' => 'Results', 'screen' => 'Rankings', 'path' => 'rankings'],
+            ]]),
+            'seo.test/api/office/v1/projects/1/screen*' => fn (Request $request) => match ($request->data()['path'] ?? '') {
+                'backlinks?show=new' => Http::response(['data' => ['title' => 'Backlinks · Site', 'path' => 'backlinks?show=new', 'text' => "# Backlinks\n42 websites link to us.", 'characters' => 40000, 'offset' => (int) ($request->data()['offset'] ?? 0), 'next_offset' => 15000]]),
+                'rankings' => Http::response(['data' => ['title' => 'Rankings · Site', 'path' => 'rankings', 'text' => 'No searches are tracked.', 'characters' => 24, 'offset' => 0, 'next_offset' => null]]),
+                'structure' => Http::response(['error' => 'Only the owner opens that page.'], 403),
+                default => Http::response(['error' => 'There is no such page. Ask for the list of pages.'], 404),
+            },
+        ]);
+        $page = collect(app(Team::class)->toolsFor('mkt'))->firstWhere('name', 'seo_page');
+        $this->assertNotNull($page);
+
+        $this->assertStringContainsString("Do\n- Backlinks: backlinks\n- Link outreach: outreach\n\nResults\n- Rankings: rankings", ($page->run)(['project_id' => 1]));
+
+        $first = ($page->run)(['project_id' => 1, 'path' => 'backlinks?show=new']);
+        $this->assertStringContainsString('42 websites link to us.', $first);
+        $this->assertStringContainsString('Characters 0 to 15000 of 40000. More follows: call again with offset 15000.', $first);
+        ($page->run)(['project_id' => 1, 'path' => 'backlinks?show=new', 'offset' => 15000]);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET' && $request->data() == ['path' => 'backlinks?show=new', 'offset' => 15000]);
+
+        $this->assertStringStartsWith('Rankings · Site (path: rankings). The whole page.', ($page->run)(['project_id' => 1, 'path' => 'rankings']));
+
+        // What the SEO system will not open comes back with its reason, not as a breakdown.
+        $this->assertSame('Not opened: Only the owner opens that page.', ($page->run)(['project_id' => 1, 'path' => 'structure']));
+        $this->assertSame('Not opened: There is no such page. Ask for the list of pages.', ($page->run)(['project_id' => 1, 'path' => 'nowhere']));
+        $this->assertSame('Opening the SEO system: the page backlinks', ($page->step)(['path' => 'backlinks?show=new']));
+
+        // His alone, and not in a car's room, where the text comes from the ERP.
+        foreach (['it', 'res', 'txt', 'sec'] as $other) {
+            $this->assertNotContains('seo_page', $this->toolNames($other), $other);
+        }
+    }
+
     public function test_he_proposes_a_keyword_in_his_own_name_and_reads_a_refusal(): void
     {
         Setting::write(SeoClient::URL, 'https://seo.test');

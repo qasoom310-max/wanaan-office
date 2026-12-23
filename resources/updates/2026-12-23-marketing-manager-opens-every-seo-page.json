@@ -1,0 +1,21 @@
+{
+    "area": "agents",
+    "title": "The Marketing Manager can open every page of the SEO system",
+    "points": [
+        "He can now open any screen of the SEO system and read it, the same way you see it: Backlinks, Rankings, Competitors, Keyword gap, Link outreach, the Monthly report and all the others.",
+        "He can use the filters on a page too, for example the last 7 days or one country.",
+        "He only reads there. He cannot change, delete or press anything on those pages."
+    ],
+    "details": [
+        "Until now he could read only the parts of the SEO system that had been prepared for him one by one. When a page was not on that list, he said he had no way to see it, even though the page was there. That is what happened with Backlinks.",
+        "Now he opens the real pages. A page added to the SEO system later is open to him the same day, with nothing to prepare.",
+        "Some pages stay closed on purpose: the ones only you open (project settings, the site structure editor), downloads, and the websites of other offices.",
+        "Opening a page costs nothing in the SEO system and changes nothing there. His own answers still cost what they always cost.",
+        "His permanent rules now say: before he tells you the SEO system does not show something, he looks for it."
+    ],
+    "guide": [
+        "Open the Marketing Manager's chat.",
+        "Ask for something from any page, for example: \"Open the Backlinks page and tell me which links are marked harmful.\"",
+        "Or ask him what he can see: \"List the screens of the SEO system you can open.\""
+    ]
+}

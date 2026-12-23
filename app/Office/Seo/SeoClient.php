@@ -5,6 +5,7 @@ namespace App\Office\Seo;
 use App\Models\Setting;
 use App\Office\Erp\ErpProblem;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -153,15 +154,53 @@ class SeoClient
      */
     public function get(string $path, array $query = []): array
     {
+        return $this->answerOf($this->fetch($path, $query, 30));
+    }
+
+    /**
+     * A read the SEO system may refuse with a reason the agent can act on (no such page, only the
+     * owner opens it, opened too often): the reason comes back as ['refused' => …] instead of an error.
+     *
+     * @param  array<string, scalar|null>  $query
+     * @return array<string, mixed>
+     *
+     * @throws ErpProblem
+     */
+    public function ask(string $path, array $query = []): array
+    {
+        $response = $this->fetch($path, $query, 60);
+
+        if (in_array($response->status(), [403, 404, 422, 429], true) && is_string($response->json('error'))) {
+            return ['refused' => $response->json('error')];
+        }
+
+        return $this->answerOf($response);
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $query
+     *
+     * @throws ErpProblem
+     */
+    private function fetch(string $path, array $query, int $seconds): Response
+    {
         try {
-            $response = Http::withToken((string) Setting::read(self::KEY))
+            return Http::withToken((string) Setting::read(self::KEY))
                 ->acceptJson()
-                ->timeout(30)
+                ->timeout($seconds)
                 ->get(rtrim((string) Setting::read(self::URL), '/').'/api/office/v1/'.ltrim($path, '/'), array_filter($query, fn ($value): bool => $value !== null && $value !== ''));
         } catch (ConnectionException) {
             throw new ErpProblem('the SEO system could not be reached');
         }
+    }
 
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws ErpProblem
+     */
+    private function answerOf(Response $response): array
+    {
         if (! $response->successful()) {
             throw new ErpProblem(match ($response->status()) {
                 401 => 'the SEO system refused the office key',

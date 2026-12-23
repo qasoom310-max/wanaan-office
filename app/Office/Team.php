@@ -248,6 +248,8 @@ class Team
         // monthly budget the SEO system holds; it shows on that project's activity page.
         if ($agent === 'mkt' && in_array('seo', $sources, true)) {
             array_push($tools, ...app(SeoTools::class)->research());
+            // And he may open any page of the SEO system, to read (owner, 2026-12-23: full access).
+            $tools[] = app(SeoTools::class)->everyPage();
         }
         // The website: the IT Manager reads it, and changes it only while working on a
         // website request; everyone may ask for website work and rethink a refused one.

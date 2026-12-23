@@ -356,6 +356,51 @@ class SeoTools
             });
     }
 
+    /**
+     * Every screen of the SEO system, as a person sees it, for the Marketing Manager (owner,
+     * 2026-12-23: full access). The other tools hand over chosen facts; this one opens whichever
+     * page holds the fact. It only reads: the SEO system makes the page behind its read-only door.
+     */
+    public function everyPage(): AgentTool
+    {
+        return new AgentTool('seo_page', 'Any page of the SEO system for a website, as a person sees it there: Backlinks and its harmful-links list, Rankings, Competitors, Keyword gap, Organic research, Website overview, Link opportunities and outreach, Local & maps, Share of voice, Page boosts, the Monthly report, Checks and speed, and every page behind them. Leave path out for the list of screens. With a path you get that page as text: "[open: …]" after a line is the path of the page behind it, and a "[filters …]" line says what the page can be narrowed by (add them to the path, e.g. search?days=7&country=bhr). A long page comes in pieces: the first line says where the next piece starts, call again with that offset. Free; it reads and changes nothing. When another seo_ tool has the fact, use that one: it is shorter. Before you say the SEO system does not show something, look for it here.',
+            ['type' => 'object', 'properties' => [
+                'project_id' => ['type' => 'integer', 'description' => 'The project (website) id, from seo_projects.'],
+                'path' => ['type' => 'string', 'description' => 'The page: a path from the list of screens or from an "[open: …]" note, filters included. Examples: backlinks, backlinks/audit, rankings/12, search?days=90. Leave out for the list of screens.'],
+                'offset' => ['type' => 'integer', 'description' => 'For the next piece of a long page: the offset the piece before named.'],
+            ], 'required' => ['project_id']],
+            fn (array $in): string => filled($in['path'] ?? null) ? 'Opening the SEO system: the page '.mb_substr((string) strtok((string) $in['path'], '?'), 0, 60) : 'Opening the SEO system: the list of screens',
+            fn (array $in): string => $this->page((int) $in['project_id'], trim((string) ($in['path'] ?? '')), max(0, (int) ($in['offset'] ?? 0))));
+    }
+
+    /** The list of screens, or one page as text with a first line that says how much of it this is. */
+    private function page(int $project, string $path, int $offset): string
+    {
+        if ($path === '') {
+            $lines = [];
+            foreach ((array) ($this->seo->get("projects/{$project}/screens")['data'] ?? []) as $screen) {
+                $lines[(string) $screen['area']][] = '- '.$screen['screen'].': '.$screen['path'];
+            }
+
+            return 'The screens of this website in the SEO system. Open one with its path.'
+                .implode('', array_map(fn (string $area, array $screens): string => "\n\n".$area."\n".implode("\n", $screens), array_keys($lines), $lines));
+        }
+
+        $answer = $this->seo->ask("projects/{$project}/screen", ['path' => $path, 'offset' => $offset]);
+        if (isset($answer['refused'])) {
+            return 'Not opened: '.$answer['refused'];
+        }
+
+        $page = (array) ($answer['data'] ?? []);
+        $text = (string) ($page['text'] ?? '');
+        $from = (int) ($page['offset'] ?? 0);
+        $next = $page['next_offset'] ?? null;
+
+        return ($page['title'] ?? 'Page').' (path: '.($page['path'] ?? $path).'). '
+            .($from === 0 && $next === null ? 'The whole page.' : 'Characters '.$from.' to '.($next ?? (int) ($page['characters'] ?? 0)).' of '.(int) ($page['characters'] ?? 0).'. '.($next === null ? 'This is the end of the page.' : 'More follows: call again with offset '.$next.'.'))
+            ."\n\n".$text;
+    }
+
     private function json(mixed $value): string
     {
         return (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
