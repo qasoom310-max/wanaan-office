@@ -372,6 +372,8 @@ class ConnectionsTest extends TestCase
         $this->assertSame(['type' => 'none'], $pages['urlSources']['clientToolResults']);
         // Each page is opened by itself, so one that fails never loses the pages already read.
         $this->assertSame(['direct'], $pages['allowedCallers']);
+        $search = collect(ClaudeAgentModel::webTools(['web_search' => true]))->firstWhere('name', 'web_search');
+        $this->assertSame(['direct'], $search['allowedCallers'], 'A search that hits the limit never loses the earlier ones.');
         $this->assertSame(['web_search'], array_column(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => false]), 'name'));
         config(['office.web_pages_per_answer' => 0]);
         $this->assertSame(['web_search'], array_column(ClaudeAgentModel::webTools(['web_search' => true, 'web_pages' => true]), 'name'));

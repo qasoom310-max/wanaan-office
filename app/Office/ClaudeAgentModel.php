@@ -167,7 +167,9 @@ class ClaudeAgentModel implements AgentModel
     {
         $tools = [];
         if ($limits['web_search'] ?? false) {
-            $tools[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => (int) config('office.web_searches_per_answer')];
+            // Searched one by one, never from a script the agent writes, for the same reason as the pages below:
+            // a script that goes over the limit is ended and everything it found is lost.
+            $tools[] = ['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => (int) config('office.web_searches_per_answer'), 'allowedCallers' => ['direct']];
         }
         if (($limits['web_pages'] ?? false) && (int) config('office.web_pages_per_answer') > 0) {
             // Costs only the tokens of the page. Opens an address from the conversation or from its own searches;

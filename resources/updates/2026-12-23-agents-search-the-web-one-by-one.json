@@ -1,0 +1,17 @@
+{
+    "area": "agents",
+    "title": "A web search that hits the limit no longer loses the earlier searches",
+    "points": [
+        "Agents who search the web now run each search by itself.",
+        "If the limit of 5 searches in one answer is reached, they keep what they already found.",
+        "They are told the limit, so they start with the most useful search."
+    ],
+    "details": [
+        "Before, an agent could run his searches through a small program he wrote on the spot. If that program asked for more searches than allowed, it was stopped and everything it had found was lost.",
+        "The same fault lost the web pages of the Trend Researcher on 23 December. It had not been seen with searches, and is closed here before it happens.",
+        "A search now costs more to read, because the agent reads the results himself instead of through the program. The price of the search itself is unchanged: 1 cent."
+    ],
+    "guide": [
+        "Nothing to do. Ask an agent who searches the web a question as before."
+    ]
+}
