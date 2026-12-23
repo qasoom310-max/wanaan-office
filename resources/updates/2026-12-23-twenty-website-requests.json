@@ -1,0 +1,17 @@
+{
+    "area": "agents",
+    "title": "A manager can now have 20 website requests open",
+    "points": [
+        "A manager, for example the Marketing Manager, can have 20 open website requests with the IT Manager. It was 10. The other agents keep 5.",
+        "When a manager reaches the limit, the answer now names his oldest open requests, so he knows what to finish or drop."
+    ],
+    "details": [
+        "The Marketing Manager plans two weeks of website work at a time. With 10 open requests he often had to wait before he could file the next job, so urgent work stood still.",
+        "Now he can file 20. Requests waiting for Mohmd still count, so a long queue stays visible. The weekly SEO requests do not count, as before.",
+        "His list of website requests now shows every open one first, the oldest on top, and then the ten newest finished ones. Before, it showed only the newest twenty, so old open ones could drop off the list."
+    ],
+    "guide": [
+        "Nothing to do: it works by itself.",
+        "To see all requests, open Website."
+    ]
+}

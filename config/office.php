@@ -78,6 +78,13 @@ $office = [
     // hands it to Mohmd (owner, 2026-12-05).
     'website_job_budget' => 10,
 
+    // Website requests one agent may have open at once. A manager plans two weeks of
+    // website work at a time, so he gets more (owner, 2026-12-03: 20 instead of 10).
+    'website_requests_open' => [
+        'agent' => (int) env('OFFICE_WEBSITE_REQUESTS_OPEN', 5),
+        'manager' => (int) env('OFFICE_WEBSITE_REQUESTS_OPEN_MANAGER', 20),
+    ],
+
     // Web searches one answer may make.
     'web_searches_per_answer' => 5,
 
