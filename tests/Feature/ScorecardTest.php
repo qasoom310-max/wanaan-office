@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Goal;
 use App\Models\Scorecard;
 use App\Models\Setting;
 use App\Models\User;
 use App\Office\Erp\ErpClient;
+use App\Office\Missions;
 use App\Office\Scorecard\ScorecardMaker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -24,6 +26,9 @@ class ScorecardTest extends TestCase
 
     private bool $erpDown = false;
 
+    /** @var array<string, string> ERP paths that fail for one company: path => company. */
+    private array $failing = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -38,7 +43,7 @@ class ScorecardTest extends TestCase
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
             return match (true) {
-                $this->erpDown => Http::response(['error' => 'down'], 500),
+                $this->erpDown || ($this->failing[$path] ?? null) === $company => Http::response(['error' => 'down'], 500),
                 $path === 'workspace' => Http::response(['name' => $company === '1' ? 'Wanaan' : 'Kaleem']),
                 // Company 2 runs no limousine, no rental and no website chat.
                 $company === '2' => Http::response(['error' => 'Not found'], 404),
@@ -112,5 +117,61 @@ class ScorecardTest extends TestCase
 
         $this->assertNull($card->value('limousine.month_value'));
         $this->assertStringContainsString('(500)', implode(' ', $card->problems));
+    }
+
+    public function test_a_number_with_a_company_missing_is_not_read_instead_of_zero_and_never_behind(): void
+    {
+        $goal = Goal::create(['title' => 'Limousine: 20,000 BHD a month', 'metric' => 'limousine.month_value', 'target' => 20000, 'agent' => 'limo', 'status' => Goal::ACTIVE]);
+        $this->failing = ['limousine/trips' => '1'];
+
+        $card = app(ScorecardMaker::class)->make();
+        $this->assertNull($card->value('limousine.month_value'));
+        $this->assertSame(120.0, $card->value('rental.month_value'), 'What was read still counts.');
+        $this->assertSame(['value' => null, 'behind' => false], array_intersect_key($goal->progress($card), ['value' => 0, 'behind' => 0]));
+        $this->assertStringContainsString('Do not call it zero or behind', $goal->line($card));
+
+        // With an earlier number of the same month, that one shows, with its date. One that was cut short itself, or last month's, does not count.
+        Scorecard::create(['day' => '2026-11-30', 'data' => ['all' => ['limousine' => ['month_value' => 24665]]]]);
+        Scorecard::create(['day' => '2026-12-10', 'data' => ['all' => ['limousine' => ['month_value' => 8120]]]]);
+        Scorecard::create(['day' => '2026-12-11', 'data' => ['all' => ['limousine' => ['month_value' => 0]]], 'problems' => ['Wanaan, limousine: The ERP answered (500).']]);
+        $this->assertStringContainsString('8,120 of 20,000 this month on 10 Dec', $goal->line($card));
+        $this->assertFalse($goal->progress($card)['behind']);
+        $this->assertSame([], app(Missions::class)->raiseBehindGoals());
+
+        $this->actingAs(User::factory()->owner()->create())->get(route('goals'))->assertOk()
+            ->assertSee('Not read today')->assertSee('8,120')->assertDontSee('Behind');
+    }
+
+    public function test_the_timer_asks_again_every_half_hour_until_the_numbers_are_complete(): void
+    {
+        $this->failing = ['limousine/trips' => '1', 'workspace' => '2'];
+        Artisan::call('office:tick');
+        $this->assertEqualsCanonicalizing(ScorecardMaker::SECTIONS, Scorecard::sole()->data['missing'], 'Company 2 did not answer at all.');
+
+        // Ten minutes later is too soon; after half an hour the limousine answers and the rental, read before, now fails.
+        $this->failing = ['rental/orders' => '1'];
+        $this->travel(10)->minutes();
+        Artisan::call('office:tick');
+        $this->assertNull(Scorecard::sole()->value('limousine.month_value'));
+        $this->travel(25)->minutes();
+        Artisan::call('office:tick');
+        $card = Scorecard::sole();
+        $this->assertSame([150.5, 120.0, null, 2], [$card->value('limousine.month_value'), $card->value('rental.month_value'), $card->problems, $card->data['tries']]);
+
+        // Complete: not asked again.
+        $this->travel(40)->minutes();
+        Artisan::call('office:tick');
+        $this->assertSame(2, Scorecard::sole()->data['tries']);
+    }
+
+    public function test_an_erp_that_stays_down_is_asked_twelve_times_a_day_at_most(): void
+    {
+        $this->erpDown = true;
+        for ($try = 0; $try < ScorecardMaker::MAX_TRIES + 3; $try++) {
+            Artisan::call('office:tick');
+            $this->travel(30)->minutes();
+        }
+
+        $this->assertSame(ScorecardMaker::MAX_TRIES, Scorecard::sole()->data['tries']);
     }
 }

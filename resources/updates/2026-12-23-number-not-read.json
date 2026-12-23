@@ -1,0 +1,17 @@
+{
+    "area": "agents",
+    "title": "A goal no longer shows 0 when the ERP did not answer",
+    "points": [
+        "When the ERP does not answer at 5 in the morning, the office asks again every half hour until the numbers are complete.",
+        "Until then a goal shows the last number it has, with its date, and says \"Not read today\". It is never called behind because of a number that is missing.",
+        "What was read stays: one part that fails no longer hides the others."
+    ],
+    "details": [
+        "The goal \"Limousine: 20,000 BHD a month\" showed 0 and \"Behind\" although there were many trips. The ERP had failed for that company at 5 in the morning, the other companies have no limousine trips, and adding up only those gave 0. The office read the numbers once a day, so the wrong 0 stayed until the next morning, and managers were woken because of it.",
+        "Now a number counts only when every company answered for it. If one did not, the office keeps what it has, asks again every half hour until late morning, and shows the last good number of this month with its date."
+    ],
+    "guide": [
+        "Nothing to do. Open Goals: a goal that could not be read today says \"Not read today\" and shows the day of its last number.",
+        "On My desk, under \"Today's numbers\", you see what the ERP did not answer. If it is still there at lunch time, tell Mohmd."
+    ]
+}

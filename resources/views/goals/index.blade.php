@@ -8,11 +8,11 @@
         <section class="panel" style="margin-top:16px">
             <div class="row-h">
                 <h2 style="margin:0">{{ $goal->title }}</h2>
-                <span class="chip {{ $goal->status === 'active' ? ($p['behind'] ? 'w' : '') : '' }}">{{ $goal->status === 'paused' ? 'Paused' : ($p['value'] === null ? 'No number yet' : ($p['behind'] ? 'Behind' : 'On pace')) }}</span>
+                <span class="chip {{ $goal->status === 'active' ? ($p['behind'] ? 'w' : '') : '' }}">{{ $goal->status === 'paused' ? 'Paused' : ($p['value'] === null ? 'No number yet' : ($p['old'] !== null ? 'Not read today' : ($p['behind'] ? 'Behind' : 'On pace'))) }}</span>
             </div>
             <p style="margin:6px 0">
                 @if ($p['value'] !== null)
-                    <b>{{ number_format($p['value']) }}</b> of {{ number_format($p['target']) }} this month · should be {{ number_format($p['expected']) }} by today
+                    <b>{{ number_format($p['value']) }}</b> of {{ number_format($p['target']) }} this month · {{ $p['old'] !== null ? 'on '.$p['old']->format('D j M').'; the ERP did not answer today, asked again every half hour' : 'should be '.number_format($p['expected']).' by today' }}
                 @else
                     Target {{ number_format($p['target']) }} this month
                 @endif

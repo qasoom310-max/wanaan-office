@@ -78,13 +78,15 @@ class Tick extends Command
     private function scorecard(): void
     {
         $local = now(Routines::TZ);
-        if ($local->hour < 5 || Setting::read('scorecard_day') === $local->toDateString()) {
+        $maker = app(ScorecardMaker::class);
+        // Once a day, and again every half hour while the ERP left something out.
+        if ($local->hour < 5 || (Setting::read('scorecard_day') === $local->toDateString() && ! $maker->shouldTryAgain())) {
             return;
         }
         Setting::write('scorecard_day', $local->toDateString());
         try {
-            $card = app(ScorecardMaker::class)->make();
-            $this->line('Scorecard: '.($card === null ? 'ERP not connected' : 'made'));
+            $card = $maker->make();
+            $this->line('Scorecard: '.($card === null ? 'ERP not connected' : ($card->problems === null ? 'made' : 'made, '.count($card->problems).' not read yet')));
         } catch (Throwable $e) {
             Log::error('Scorecard failed', ['error' => $e->getMessage()]);
         }

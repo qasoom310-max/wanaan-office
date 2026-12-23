@@ -119,7 +119,7 @@
                         @endforeach
                     </ul>
                     @if ($scorecard->problems)
-                        <p class="muted small">Not read today: {{ implode('; ', $scorecard->problems) }}</p>
+                        <p class="muted small">Not read yet today (asked again every half hour until late morning): {{ implode('; ', $scorecard->problems) }}</p>
                     @endif
                     <p class="muted small">Read from the ERP every morning at 5, by code. Agents quote these numbers, they do not type their own.</p>
                 @else
