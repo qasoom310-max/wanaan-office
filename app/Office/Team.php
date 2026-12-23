@@ -294,6 +294,7 @@ class Team
         }
         if ($this->isManager($agent) || $agent === 'it') {
             $tools[] = $office->requestIt($agent);
+            $tools[] = $office->closeOwnRequest($agent);
         }
         if ($this->get($agent)['manager'] ?? false) {
             $tools[] = $office->monthlyReport($agent);

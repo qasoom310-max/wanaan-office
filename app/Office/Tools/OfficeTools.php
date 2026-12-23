@@ -46,7 +46,7 @@ class OfficeTools
                 ['type' => 'object', 'properties' => new \stdClass],
                 fn (): string => 'Opening the office: the IT board',
                 fn (): string => $this->json(Idea::orderBy('id')->get()
-                    ->map(fn (Idea $idea): array => ['asked_by' => $this->team->exists($idea->agent) ? $this->team->label($idea->agent) : $idea->agent, 'title' => $idea->title, 'why' => $idea->why, 'size' => $idea->size, 'status' => Idea::STATUSES[$idea->status] ?? $idea->status, 'owner_reason' => $idea->owner_reason])->all())),
+                    ->map(fn (Idea $idea): array => ['id' => $idea->id, 'asked_by' => $this->team->exists($idea->agent) ? $this->team->label($idea->agent) : $idea->agent, 'title' => $idea->title, 'why' => $idea->why, 'size' => $idea->size, 'status' => Idea::STATUSES[$idea->status] ?? $idea->status, 'owner_reason' => $idea->owner_reason, 'note' => $idea->note])->all())),
             new AgentTool('office_spending', 'AI spending this month: the total, the budget, and each agent\'s share.',
                 ['type' => 'object', 'properties' => new \stdClass],
                 fn (): string => 'Opening the office: spending',
@@ -361,6 +361,51 @@ class OfficeTools
                     'size' => in_array($in['size'] ?? null, ['Small', 'Medium', 'Large'], true) ? $in['size'] : 'Medium', 'status' => 'wait']);
 
                 return 'Filed on the IT board; it waits for the owner\'s approval.';
+            });
+    }
+
+    /**
+     * The agent who asked closes its own IT request when it should not be built any more:
+     * it already has what it asked for, or the need is gone (owner, 2026-12-23: the agents
+     * do this themselves and do not send the owner to Mohmd). It moves to "Not now", which the
+     * owner can undo with Approve; nothing is deleted, and the reason stays on the board.
+     */
+    public function closeOwnRequest(string $agent): AgentTool
+    {
+        return new AgentTool('office_close_it_request', 'Close one of YOUR OWN requests on the IT board when it should not be built any more. already_have_it: what it asked for exists now (a duplicate of something built). no_longer_needed: the need is gone. Either way it moves to "Not now" with your reason, and the owner can bring it back with one press. Give its id from office_it_board and the reason in one or two short sentences: what you have now, or why the need is gone. The reason shows on the board, so nobody builds it. Do this yourself: never ask the owner or Mohmd to close your own request. You cannot close a colleague\'s request, and never close work that is still needed.',
+            ['type' => 'object', 'properties' => [
+                'id' => ['type' => 'integer', 'description' => 'The request id, from office_it_board.'],
+                'because' => ['type' => 'string', 'enum' => ['already_have_it', 'no_longer_needed']],
+                'reason' => ['type' => 'string', 'description' => 'One or two short sentences, shown on the board.'],
+            ], 'required' => ['id', 'because', 'reason']],
+            fn (): string => 'Closing my own request on the IT board',
+            function (array $in) use ($agent): string {
+                $idea = Idea::find((int) ($in['id'] ?? 0));
+                $reason = trim((string) preg_replace('/\s+/u', ' ', (string) ($in['reason'] ?? '')));
+                $have = ($in['because'] ?? null) === 'already_have_it';
+
+                if ($idea === null) {
+                    return 'Not closed: there is no request with that id. Look at office_it_board.';
+                }
+                if ($idea->agent !== $agent) {
+                    return 'Not closed: that request was asked by '.($this->team->exists($idea->agent) ? 'the '.$this->team->label($idea->agent) : 'someone else').', not by you. Tell them in the chat if you think it is not needed.';
+                }
+                if (! $have && ($in['because'] ?? null) !== 'no_longer_needed') {
+                    return 'Not closed: say because already_have_it or no_longer_needed.';
+                }
+                if (mb_strlen($reason) < 15) {
+                    return 'Not closed: give the reason in one or two short sentences. It is shown on the board.';
+                }
+                if (in_array($idea->status, ['done', 'later'], true)) {
+                    return 'Nothing to close: it is already under "'.Idea::STATUSES[$idea->status].'".';
+                }
+
+                $was = Idea::STATUSES[$idea->status] ?? $idea->status;
+                $note = mb_substr(($have ? 'Already there, nothing to build' : 'No longer needed').' ('.$this->team->label($agent).', '.now()->format('j M Y').'): '.$reason, 0, 200);
+                // Never "Done": nothing was built for this request, and the owner can bring back what is under "Not now".
+                $idea->update(['status' => 'later', 'note' => $note]);
+
+                return 'Closed: "'.$idea->title.'" moved from "'.$was.'" to "'.Idea::STATUSES[$idea->status].'", with your reason on the board. Say so in your answer, in one line.';
             });
     }
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\WriteRequirement;
 use App\Models\Fact;
 use App\Models\Idea;
 use App\Models\Message;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Office\AgentModel;
 use App\Office\Team;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Tests\Fakes\FakeAgentModel;
 use Tests\TestCase;
 
@@ -84,6 +86,38 @@ class BoardAndReportsTest extends TestCase
         // Only from "waiting" or "not now".
         $idea->update(['status' => 'done']);
         $this->actingAs($owner)->post(route('ideas.reconsider', $idea), ['reason' => 'x'])->assertSessionHasErrors('status');
+    }
+
+    public function test_a_manager_closes_his_own_request_with_a_reason_and_never_a_colleagues(): void
+    {
+        $this->travelTo('2026-12-23 10:00:00');
+        $owner = User::factory()->owner()->create();
+        $built = Idea::create(['agent' => 'mkt', 'title' => 'Backlink data for competitors', 'why' => 'A named target list.', 'size' => 'Medium', 'status' => 'building']);
+        $waiting = Idea::create(['agent' => 'mkt', 'title' => 'A weekly ads report', 'why' => 'To follow ad spend.', 'size' => 'Small', 'status' => 'wait']);
+        $colleagues = Idea::create(['agent' => 'limo', 'title' => 'GPS tracker in every car', 'why' => 'Real route costs.', 'size' => 'Large', 'status' => 'ready']);
+        $close = collect(app(Team::class)->toolsFor('mkt'))->firstWhere('name', 'office_close_it_request');
+
+        $this->assertStringContainsString('not by you', ($close->run)(['id' => $colleagues->id, 'because' => 'already_have_it', 'reason' => 'I think this one is not needed any more.']));
+        $this->assertStringContainsString('give the reason', ($close->run)(['id' => $built->id, 'because' => 'already_have_it', 'reason' => 'dup']));
+        $this->assertSame(['building', 'ready'], [$built->fresh()->status, $colleagues->fresh()->status]);
+
+        $this->assertStringContainsString('from "Being built" to "Not now"', ($close->run)(['id' => $built->id, 'because' => 'already_have_it', 'reason' => 'The SEO system reads who links to each competitor and I can read it myself.']));
+        $this->assertSame('later', $built->fresh()->status, 'Never "Done": nothing was built for it.');
+        $this->assertNull($built->fresh()->done_at);
+        $this->assertSame('Already there, nothing to build (Marketing Manager, 23 Dec 2026): The SEO system reads who links to each competitor and I can read it myself.', $built->fresh()->note);
+
+        $this->assertStringContainsString('to "Not now"', ($close->run)(['id' => $waiting->id, 'because' => 'no_longer_needed', 'reason' => 'The ads are paused until March, so there is nothing to report.']));
+        $this->assertSame('later', $waiting->fresh()->status);
+        $this->assertStringContainsString('Nothing to close', ($close->run)(['id' => $built->id, 'because' => 'already_have_it', 'reason' => 'The SEO system already has this page.']));
+
+        // The reason shows on the board, and the owner can still bring back what was put off.
+        $this->actingAs($owner)->get(route('ideas'))->assertOk()->assertSee('Already there, nothing to build (Marketing Manager, 23 Dec 2026)')->assertSee('No longer needed (Marketing Manager, 23 Dec 2026)');
+        Bus::fake([WriteRequirement::class]);
+        $this->actingAs($owner)->post(route('ideas.decide', $built), ['status' => 'yes'])->assertSessionHasNoErrors();
+        $this->assertSame('yes', $built->fresh()->status);
+
+        // Employees, who cannot ask IT, cannot close either.
+        $this->assertNull(collect(app(Team::class)->toolsFor('txt'))->firstWhere('name', 'office_close_it_request'));
     }
 
     public function test_the_owner_discusses_a_request_with_the_agent_who_asked_then_approves_what_was_agreed(): void

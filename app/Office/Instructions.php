@@ -266,7 +266,7 @@ class Instructions
             ? 'You have no questions waiting for the owner.'
             : "Your questions still waiting for the owner's answer:\n- ".$waiting->implode("\n- ");
         if (($profile['manager'] ?? false) || $agent === 'it') {
-            $lines[] = 'When the data or the system is not good enough for your work, push IT for the improvement with office_request_it. It waits on the IT board until the owner approves it. Never file again what the owner already approved, put off or saw done.';
+            $lines[] = 'When the data or the system is not good enough for your work, push IT for the improvement with office_request_it. It waits on the IT board until the owner approves it. Never file again what the owner already approved, put off or saw done. When one of your own requests should not be built any more (you already have what it asked for, or the need is gone), close it yourself with office_close_it_request and say so: do not ask the owner or Mohmd to close it.';
         }
 
         if ($meeting) {
