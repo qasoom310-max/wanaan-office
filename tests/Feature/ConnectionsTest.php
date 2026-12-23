@@ -142,7 +142,7 @@ class ConnectionsTest extends TestCase
             'seo.test/api/office/v1/projects/1/research/website' => Http::response(['error' => 'The SEO system hit an error while researching. What was bought so far is counted.'], 500),
         ]);
 
-        $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_who_links', 'seo_track_searches'];
+        $research = ['seo_research', 'seo_add_competitor', 'seo_keyword_lookup', 'seo_keyword_ideas', 'seo_website_keywords', 'seo_who_links', 'seo_track_searches', 'seo_top_pages', 'seo_judge_websites', 'seo_website_overview', 'seo_mentions', 'seo_read_again'];
         $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
         foreach ($research as $tool) {
             $this->assertTrue($mkt->has($tool), $tool);
@@ -154,6 +154,32 @@ class ConnectionsTest extends TestCase
         $this->assertStringContainsString('bought so far is counted', ($mkt['seo_website_keywords']->run)(['website' => 'rival.example']));
         $this->assertStringContainsString('"position":4', ($mkt['seo_track_searches']->run)(['keywords' => ['car rental bahrain'], 'country' => 'SA', 'language' => 'en']));
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/track') && $request['country'] === 'SA' && $request['keywords'] === ['car rental bahrain']);
+    }
+
+    public function test_he_fetches_new_facts_himself_and_is_told_when_he_may_not(): void
+    {
+        Setting::write(SeoClient::URL, 'https://seo.test');
+        Setting::write(SeoClient::KEY, 'seo_office_test');
+        Setting::write(SeoClient::WRITE_PROJECT, '1');
+        Http::fake([
+            'seo.test/api/office/v1/projects/1/research/top-pages' => Http::response(['keyword' => 'limousine bahrain', 'our_page' => ['ideas' => [['level' => 'fix', 'title' => 'The title does not use the search\'s words.']]], 'cost_usd' => 0.008]),
+            'seo.test/api/office/v1/projects/1/research/websites' => Http::response(['data' => [['website' => 'guide.example', 'strength' => 300]], 'cost_usd' => 0.04]),
+            'seo.test/api/office/v1/projects/1/research/website-overview' => Http::response(['error' => 'Not enough research budget left this month: $29.99 of $30.00 spent.'], 402),
+            'seo.test/api/office/v1/projects/1/research/mentions' => Http::response(['data' => [['website' => 'blog.example', 'links_to_us' => null]]]),
+            'seo.test/api/office/v1/projects/1/research/again' => Http::response(['error' => 'The website was read 2 hours ago. It is read again at most once every 6 hours.'], 422),
+        ]);
+        $mkt = collect(app(Team::class)->toolsFor('mkt'))->keyBy('name');
+
+        $this->assertStringContainsString('does not use the search', ($mkt['seo_top_pages']->run)(['keyword' => 'limousine bahrain', 'page' => '/limousine/']));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/top-pages') && $request->data() === ['keyword' => 'limousine bahrain', 'page' => '/limousine/']);
+
+        $this->assertStringContainsString('guide.example', ($mkt['seo_judge_websites']->run)(['websites' => ['guide.example', 'blog.example'], 'country' => 'SA']));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/websites') && $request->data() === ['websites' => ['guide.example', 'blog.example'], 'country' => 'SA']);
+
+        $this->assertStringContainsString('Not enough research budget', ($mkt['seo_website_overview']->run)(['website' => 'guide.example']));
+        $this->assertStringContainsString('blog.example', ($mkt['seo_mentions']->run)([]));
+        $this->assertStringContainsString('at most once every 6 hours', ($mkt['seo_read_again']->run)(['what' => 'website']));
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/research/again') && $request->data() === ['what' => 'website']);
     }
 
     public function test_he_compares_google_now_with_before_and_sees_who_links(): void
